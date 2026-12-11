@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
 
+import type { FieldSpec, Integration } from "@/lib/workflow/types";
 import {
   CATALOG_TOKEN_BUDGET,
+  FIELD_DESCRIPTION_LIMIT,
+  INDEX_TOKEN_BUDGET,
   estimateTokens,
+  matchIntegrationIds,
   renderCatalog,
+  renderIndex,
 } from "@/lib/workflow/compiler/catalog";
 import {
   fixtureIntegrations,
@@ -69,5 +74,115 @@ describe("catalog token budget", () => {
   it("keeps the realistic fixture catalog well under the same budget", () => {
     const catalog = renderCatalog(fixtureIntegrations());
     expect(estimateTokens(catalog)).toBeLessThanOrEqual(CATALOG_TOKEN_BUDGET);
+  });
+});
+
+describe("renderIndex", () => {
+  const index = renderIndex(fixtureIntegrations());
+
+  it("lists ids, titles and type names only — no field details", () => {
+    expect(index).toContain("- gmail — Gmail:");
+    expect(index).toContain("triggers: gmail.new_email");
+    expect(index).toContain(
+      "actions: gmail.star, gmail.add_label, gmail.archive",
+    );
+    expect(index).not.toContain("outputs:");
+    expect(index).not.toContain("sideEffect:");
+    expect(index).not.toContain("gmailId");
+  });
+
+  it("keeps 10 integrations under the routing index budget", () => {
+    const text = renderIndex(syntheticIntegrations(10, 8));
+    expect(estimateTokens(text)).toBeLessThanOrEqual(INDEX_TOKEN_BUDGET);
+    expect(INDEX_TOKEN_BUDGET).toBeLessThanOrEqual(800);
+  });
+
+  it("handles an empty registry", () => {
+    expect(renderIndex([])).toContain("no integrations are available");
+  });
+});
+
+describe("matchIntegrationIds", () => {
+  const ints = fixtureIntegrations();
+
+  it("maps the obvious day-to-day keywords", () => {
+    expect(matchIntegrationIds("star recruiter emails", ints)).toContain("gmail");
+    expect(matchIntegrationIds("my meeting tomorrow", ints)).toContain("calendar");
+    expect(matchIntegrationIds("notify me", ints)).toContain("push");
+    expect(matchIntegrationIds("every Monday at 9am", ints)).toContain(
+      "schedule",
+    );
+    expect(matchIntegrationIds("bank SMS debited", ints)).toContain("ios");
+    expect(matchIntegrationIds("add a row to my spreadsheet", ints)).toContain(
+      "sheets",
+    );
+  });
+
+  it("also matches integration ids and title words", () => {
+    expect(matchIntegrationIds("gmail", ints)).toContain("gmail");
+    expect(matchIntegrationIds("my YouTube channel", ints)).toContain("youtube");
+    expect(matchIntegrationIds("an iPhone shortcut", ints)).toContain("ios");
+  });
+
+  it("does not match inside longer words", () => {
+    expect(matchIntegrationIds("emailing", ints)).not.toContain("gmail");
+  });
+});
+
+function demoIntegration(inputFields: FieldSpec[]): Integration {
+  const source = fixtureIntegrations().find(
+    (integration) => integration.id === "ai",
+  )!;
+  return {
+    id: "demo",
+    title: "Demo",
+    description: "Demo integration.",
+    connection: "none",
+    triggers: [],
+    actions: [
+      {
+        ...source.actions[0],
+        type: "demo.do",
+        title: "Do",
+        description: "Do something.",
+        inputFields,
+        outputFields: [],
+      },
+    ],
+  };
+}
+
+describe("renderer trimming", () => {
+  it("caps long field descriptions at a word boundary", () => {
+    const longDescription = Array.from(
+      { length: 40 },
+      (_, index) => `word${index}`,
+    ).join(" ");
+    const text = renderCatalog([
+      demoIntegration([
+        { name: "x", type: "string", description: longDescription },
+      ]),
+    ]);
+    expect(text).toContain("…");
+    expect(text).not.toContain(longDescription);
+    const inputLine = text
+      .split("\n")
+      .find((line) => line.trimStart().startsWith("input:"));
+    expect(inputLine).toBeDefined();
+    expect(inputLine!.length).toBeLessThanOrEqual(FIELD_DESCRIPTION_LIMIT + 40);
+  });
+
+  it("renders enums compactly", () => {
+    const text = renderCatalog([
+      demoIntegration([
+        {
+          name: "category",
+          type: "string",
+          description: "category",
+          enum: ["Food", "Travel", "Bills"],
+        },
+      ]),
+    ]);
+    expect(text).toContain("category:string (category; one of Food|Travel|Bills)");
   });
 });

@@ -35,6 +35,15 @@ async function main() {
     ),
     "tokens",
   );
+  const allBudgeted = buildBudgetedCompilerPrompt(integrations, {
+    now: new Date(),
+    timeZone: "Asia/Kolkata",
+  });
+  console.log(
+    "all integrations stage-2 prompt (budget guard):",
+    estimateTokens(allBudgeted.prompt),
+    `tokens; examples:${allBudgeted.examples.length}${allBudgeted.trimmed ? " (trimmed)" : ""}`,
+  );
 
   console.log("");
   console.log("stage-2 prompt per request (keyword hints only; stage 1 may add more):");

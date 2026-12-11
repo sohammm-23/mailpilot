@@ -148,7 +148,7 @@ export const COVERAGE_CASES: CoverageCase[] = [
     request: "When I share a link from Safari, save it to my Reading List sheet",
     expect: {
       status: "ok",
-      triggerType: "ios.share",
+      triggerType: "ios.shared",
       mustIncludeSteps: ["sheets.append_row"],
     },
   },
@@ -166,7 +166,7 @@ export const COVERAGE_CASES: CoverageCase[] = [
     request: "When I arrive at the office, log the time in my Attendance sheet",
     expect: {
       status: "ok",
-      triggerType: "ios.arrive",
+      triggerType: "ios.arrived",
       mustIncludeSteps: ["sheets.append_row"],
     },
   },

@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import type { Integration, Workflow } from "@/lib/workflow/types";
+import { estimateTokens } from "@/lib/workflow/compiler/catalog";
 import {
   MAX_INPUT_LENGTH,
+  STAGE2_PROMPT_TOKEN_BUDGET,
+  buildBudgetedCompilerPrompt,
   buildCompilerSystemPrompt,
   collectWarnings,
   compileWorkflow,
+  selectIntegrations,
 } from "@/lib/workflow/compiler/compile";
 import { filterExamples } from "@/lib/workflow/compiler/examples";
 import {
@@ -14,6 +18,15 @@ import {
 } from "@/lib/workflow/compiler/test-fixtures";
 
 const integrations = fixtureIntegrations();
+const compileOptions = {
+  now: new Date("2026-12-11T10:00:00Z"),
+  timeZone: "Asia/Kolkata",
+};
+
+/** Stage-1 routing response. */
+const route = (ids: string[]) => ({ integrations: ids });
+
+const needsInfo = (question: string) => ({ status: "needs_info", question });
 
 const bankWorkflow: Workflow = {
   version: 2,
@@ -54,14 +67,43 @@ const bankOutput = {
   workflow: bankWorkflow,
 };
 
+const invalidWorkflow = (type = "gmail.start") => ({
+  status: "ok",
+  name: "Broken",
+  workflow: {
+    version: 2,
+    trigger: { type: "gmail.new_email", config: {} },
+    steps: [{ id: "s1", type, input: {} }],
+  },
+});
+
+const labelOutput = {
+  status: "ok",
+  name: "Label orders",
+  workflow: {
+    version: 2,
+    trigger: { type: "gmail.new_email", config: {} },
+    steps: [
+      {
+        id: "s1",
+        type: "gmail.add_label",
+        input: { gmailId: "{{trigger.gmailId}}", label: "Orders" },
+      },
+    ],
+  },
+};
+
 describe("compileWorkflow", () => {
-  it("compiles a valid workflow", async () => {
-    const llm = new ScriptedProvider([bankOutput]);
+  it("compiles a valid workflow after routing", async () => {
+    const llm = new ScriptedProvider([
+      route(["ios", "sheets", "push"]),
+      bankOutput,
+    ]);
     const result = await compileWorkflow(
       "When I get a bank SMS saying debited, log it to my Expenses sheet",
       llm,
       integrations,
-      { now: new Date("2026-12-11T10:00:00Z"), timeZone: "Asia/Kolkata" },
+      compileOptions,
     );
 
     expect(result).toMatchObject({
@@ -70,15 +112,20 @@ describe("compileWorkflow", () => {
       warnings: [],
     });
     if (result.ok) expect(result.workflow).toEqual(bankWorkflow);
-    expect(llm.calls).toHaveLength(1);
-    expect(llm.calls[0].temperature).toBe(0);
+    expect(llm.calls).toHaveLength(2);
+    expect(llm.calls.every((call) => call.temperature === 0)).toBe(true);
   });
 
   it("maps unsupported output", async () => {
     const llm = new ScriptedProvider([
+      route([]),
       { status: "unsupported", reason: "forwarding is not supported" },
     ]);
-    const result = await compileWorkflow("Forward invoices to my accountant", llm, integrations);
+    const result = await compileWorkflow(
+      "Forward invoices to my accountant",
+      llm,
+      integrations,
+    );
     expect(result).toEqual({
       ok: false,
       kind: "unsupported",
@@ -88,7 +135,8 @@ describe("compileWorkflow", () => {
 
   it("maps needs_info output", async () => {
     const llm = new ScriptedProvider([
-      { status: "needs_info", question: "Which sheet should I use?" },
+      route([]),
+      needsInfo("Which sheet should I use?"),
     ]);
     const result = await compileWorkflow("Log my expenses", llm, integrations);
     expect(result).toEqual({
@@ -99,51 +147,27 @@ describe("compileWorkflow", () => {
   });
 
   it("repairs after one invalid attempt", async () => {
-    const invalid = {
-      status: "ok",
-      name: "Broken",
-      workflow: {
-        version: 2,
-        trigger: { type: "gmail.new_email", config: {} },
-        steps: [{ id: "s1", type: "gmail.start", input: {} }],
-      },
-    };
-    const valid = {
-      status: "ok",
-      name: "Label orders",
-      workflow: {
-        version: 2,
-        trigger: { type: "gmail.new_email", config: {} },
-        steps: [
-          {
-            id: "s1",
-            type: "gmail.add_label",
-            input: { gmailId: "{{trigger.gmailId}}", label: "Orders" },
-          },
-        ],
-      },
-    };
-    const llm = new ScriptedProvider([invalid, valid]);
+    const llm = new ScriptedProvider([
+      route(["gmail"]),
+      invalidWorkflow(),
+      labelOutput,
+    ]);
     const result = await compileWorkflow("Label my orders", llm, integrations);
 
     expect(result.ok).toBe(true);
-    expect(llm.calls).toHaveLength(2);
-    const repairMessage = llm.calls[1].messages.at(-1)?.content ?? "";
+    expect(llm.calls).toHaveLength(3);
+    const repairMessage = llm.calls[2].messages.at(-1)?.content ?? "";
     expect(repairMessage).toContain("That workflow is invalid");
     expect(repairMessage).toContain('unknown step type "gmail.start"');
   });
 
   it("gives up after two repair rounds", async () => {
-    const invalid = () => ({
-      status: "ok",
-      name: "Broken",
-      workflow: {
-        version: 2,
-        trigger: { type: "gmail.new_email", config: {} },
-        steps: [{ id: "s1", type: "gmail.start", input: {} }],
-      },
-    });
-    const llm = new ScriptedProvider([invalid(), invalid(), invalid()]);
+    const llm = new ScriptedProvider([
+      route(["gmail"]),
+      invalidWorkflow(),
+      invalidWorkflow(),
+      invalidWorkflow(),
+    ]);
     const result = await compileWorkflow("Do something odd", llm, integrations);
 
     expect(result.ok).toBe(false);
@@ -152,21 +176,13 @@ describe("compileWorkflow", () => {
       expect(result.message).toContain("Could not build a valid workflow");
       expect(result.message).toContain("gmail.start");
     }
-    expect(llm.calls).toHaveLength(3);
+    expect(llm.calls).toHaveLength(4);
   });
 
   it("returns unsupported when a repair round asks for it", async () => {
-    const invalid = {
-      status: "ok",
-      name: "Broken",
-      workflow: {
-        version: 2,
-        trigger: { type: "gmail.new_email", config: {} },
-        steps: [{ id: "s1", type: "gmail.delete", input: {} }],
-      },
-    };
     const llm = new ScriptedProvider([
-      invalid,
+      route(["gmail"]),
+      invalidWorkflow("gmail.delete"),
       { status: "unsupported", reason: "deleting emails is not supported" },
     ]);
     const result = await compileWorkflow("Delete my emails", llm, integrations);
@@ -182,7 +198,11 @@ describe("compileWorkflow", () => {
     const empty = await compileWorkflow("   ", llm, integrations);
     expect(empty.ok).toBe(false);
 
-    const long = await compileWorkflow("a".repeat(MAX_INPUT_LENGTH + 1), llm, integrations);
+    const long = await compileWorkflow(
+      "a".repeat(MAX_INPUT_LENGTH + 1),
+      llm,
+      integrations,
+    );
     expect(long.ok).toBe(false);
     if (!long.ok) expect(long.kind).toBe("error");
 
@@ -197,12 +217,159 @@ describe("compileWorkflow", () => {
   });
 });
 
+describe("two-stage routing", () => {
+  it("stage 1 sees only the index; stage 2 sees only selected + core + ai", async () => {
+    const llm = new ScriptedProvider([
+      route(["gmail"]),
+      needsInfo("Which label?"),
+    ]);
+    await compileWorkflow("star recruiter emails", llm, integrations);
+
+    const routerPrompt = llm.calls[0].messages[0].content;
+    expect(routerPrompt).toContain("INTEGRATION INDEX");
+    expect(routerPrompt).toContain("gmail.new_email");
+    expect(routerPrompt).not.toContain("outputs:");
+    expect(routerPrompt).not.toContain("sideEffect:");
+    expect(routerPrompt).not.toContain("gmailId");
+
+    const stage2Prompt = llm.calls[1].messages[0].content;
+    expect(stage2Prompt).toContain("### gmail");
+    expect(stage2Prompt).toContain("### core");
+    expect(stage2Prompt).toContain("### ai");
+    expect(stage2Prompt).not.toContain("### calendar");
+    expect(stage2Prompt).not.toContain("### push");
+  });
+
+  it("ignores unknown integration ids", async () => {
+    const llm = new ScriptedProvider([
+      route(["gmail", "nope"]),
+      needsInfo("Which label?"),
+    ]);
+    await compileWorkflow("star recruiter emails", llm, integrations);
+    const stage2Prompt = llm.calls[1].messages[0].content;
+    expect(stage2Prompt).toContain("### gmail");
+    expect(stage2Prompt).not.toContain("### nope");
+    expect(selectIntegrations(integrations, ["gmail", "nope"]).map((i) => i.id)).toEqual([
+      "core",
+      "ai",
+      "gmail",
+    ]);
+  });
+
+  it("pre-selects integrations by keyword when routing returns none", async () => {
+    const llm = new ScriptedProvider([
+      route([]),
+      needsInfo("Which calendar?"),
+    ]);
+    await compileWorkflow(
+      "add IRCTC tickets to my calendar",
+      llm,
+      integrations,
+    );
+    const stage2Prompt = llm.calls[1].messages[0].content;
+    expect(stage2Prompt).toContain("### calendar");
+    expect(stage2Prompt).not.toContain("### gmail");
+  });
+
+  it("falls back to core + ai when nothing is selected", async () => {
+    const llm = new ScriptedProvider([
+      route([]),
+      needsInfo("What should I do?"),
+    ]);
+    await compileWorkflow(
+      "frobnicate the flux capacitor",
+      llm,
+      integrations,
+    );
+    const stage2Prompt = llm.calls[1].messages[0].content;
+    expect(stage2Prompt).toContain("### core");
+    expect(stage2Prompt).toContain("### ai");
+    expect(stage2Prompt).not.toContain("### gmail");
+    expect(stage2Prompt).not.toContain("### calendar");
+  });
+
+  it("short-circuits a confident stage-1 unsupported", async () => {
+    const llm = new ScriptedProvider([
+      {
+        integrations: [],
+        status: "unsupported",
+        reason: "posting to Instagram is not supported",
+      },
+    ]);
+    const result = await compileWorkflow(
+      "post on Instagram when I upload to YouTube",
+      llm,
+      integrations,
+    );
+    expect(result).toEqual({
+      ok: false,
+      kind: "unsupported",
+      message: "posting to Instagram is not supported",
+    });
+    expect(llm.calls).toHaveLength(1);
+  });
+
+  it("validates against the full registry even when routing hides a type", async () => {
+    const calendarOnly = {
+      status: "ok",
+      name: "Calendar test",
+      workflow: {
+        version: 2,
+        trigger: { type: "gmail.new_email", config: {} },
+        steps: [
+          {
+            id: "s1",
+            type: "calendar.create_event",
+            input: {
+              title: "Test",
+              start: "2026-01-01",
+              end: "2026-01-01",
+              allDay: true,
+            },
+          },
+        ],
+      },
+    };
+    const llm = new ScriptedProvider([route(["gmail"]), calendarOnly]);
+    const result = await compileWorkflow(
+      "star recruiter emails",
+      llm,
+      integrations,
+    );
+    expect(result.ok).toBe(true);
+  });
+
+  it("keeps the stage-2 prompt under budget by trimming examples", () => {
+    const full = buildCompilerSystemPrompt(integrations, compileOptions);
+    expect(estimateTokens(full)).toBeGreaterThan(1000);
+    const budgeted = buildBudgetedCompilerPrompt(
+      integrations,
+      compileOptions,
+      { budgetTokens: 1000, exampleLimit: 3 },
+    );
+    expect(budgeted.trimmed).toBe(true);
+    expect(budgeted.examples).toHaveLength(3);
+    expect(budgeted.examples.every((example) => example.types.length > 0)).toBe(
+      true,
+    );
+    expect(estimateTokens(budgeted.prompt)).toBeLessThan(
+      estimateTokens(full),
+    );
+  });
+
+  it("does not trim examples for a normal routed selection", () => {
+    const selected = selectIntegrations(integrations, ["gmail"]);
+    const budgeted = buildBudgetedCompilerPrompt(selected, compileOptions);
+    expect(budgeted.trimmed).toBe(false);
+    expect(estimateTokens(budgeted.prompt)).toBeLessThanOrEqual(
+      STAGE2_PROMPT_TOKEN_BUDGET,
+    );
+  });
+});
+
 describe("buildCompilerSystemPrompt", () => {
   it("includes the catalog, rules and today's date", () => {
-    const prompt = buildCompilerSystemPrompt(integrations, {
-      now: new Date("2026-12-11T10:00:00Z"),
-      timeZone: "Asia/Kolkata",
-    });
+    const prompt = buildCompilerSystemPrompt(integrations, compileOptions);
     expect(prompt).toContain("Friday, 2026-12-11 (Asia/Kolkata)");
     expect(prompt).toContain("INTEGRATION CATALOG");
     expect(prompt).toContain("gmail.new_email");
@@ -270,7 +437,15 @@ describe("collectWarnings", () => {
           {
             id: "s1",
             type: "filter",
-            input: { all: [{ left: "{{trigger.subject}}", op: "contains", right: "invoice" }] },
+            input: {
+              all: [
+                {
+                  left: "{{trigger.subject}}",
+                  op: "contains",
+                  right: "invoice",
+                },
+              ],
+            },
           },
           { id: "s2", type: "push.notify", input: { title: "x", body: "y" } },
         ],

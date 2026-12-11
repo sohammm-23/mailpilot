@@ -9,6 +9,7 @@ import {
 } from "@/lib/workflow/compiler/test-fixtures";
 
 const integrations = fixtureIntegrations();
+const route = (ids: string[]) => ({ integrations: ids });
 
 const okWorkflow: Workflow = {
   version: 2,
@@ -26,7 +27,9 @@ const okWorkflow: Workflow = {
 describe("runCoverage", () => {
   it("passes matching cases", async () => {
     const llm = new ScriptedProvider([
+      route(["gmail"]),
       { status: "ok", name: "Acme mail", workflow: okWorkflow },
+      route([]),
       { status: "unsupported", reason: "not supported" },
     ]);
     const outcomes = await runCoverage(
@@ -56,7 +59,9 @@ describe("runCoverage", () => {
 
   it("reports status, trigger and step mismatches", async () => {
     const llm = new ScriptedProvider([
+      route(["gmail"]),
       { status: "unsupported", reason: "not supported" },
+      route([]),
       { status: "ok", name: "Acme mail", workflow: okWorkflow },
     ]);
     const outcomes = await runCoverage(
@@ -94,7 +99,10 @@ describe("runCoverage", () => {
           },
         },
       ],
-      new ScriptedProvider([{ status: "ok", name: "Acme mail", workflow: okWorkflow }]),
+      new ScriptedProvider([
+        route(["gmail"]),
+        { status: "ok", name: "Acme mail", workflow: okWorkflow },
+      ]),
       integrations,
     );
     expect(mismatch[0].reasons).toEqual([

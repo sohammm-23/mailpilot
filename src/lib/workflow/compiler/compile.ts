@@ -1,8 +1,13 @@
 /**
  * Compile a plain-English automation into a validated v2 workflow.
  *
- * Flow: one JSON call to the LLM (schema-constrained) → static validation →
- * up to two repair rounds where the validation errors go back to the model.
+ * Two-stage flow for free-tier token limits:
+ *   1. Routing: a tiny index-only prompt picks the relevant integration ids.
+ *      Deterministic keyword hints are unioned in, and core/ai always run.
+ *   2. Compile: the detailed catalog for ONLY the selected integrations, then
+ *      static validation against the FULL registry, with up to two repair
+ *      rounds feeding validation errors back to the model.
+ *
  * The LLM only chooses steps from the catalog; it never runs anything.
  */
 import { z } from "zod";
@@ -10,10 +15,19 @@ import { z } from "zod";
 import type { ChatMessage, LLMProvider } from "@/lib/llm/types";
 import type { Integration, Workflow } from "@/lib/workflow/types";
 
-import { renderCatalog } from "@/lib/workflow/compiler/catalog";
-import { filterExamples } from "@/lib/workflow/compiler/examples";
+import {
+  estimateTokens,
+  matchIntegrationIds,
+  renderCatalog,
+  renderIndex,
+} from "@/lib/workflow/compiler/catalog";
+import {
+  filterExamples,
+  type CompilerExample,
+} from "@/lib/workflow/compiler/examples";
 import {
   compilerOutputSchema,
+  routerOutputSchema,
   type CompilerOutput,
 } from "@/lib/workflow/compiler/schema";
 import {
@@ -23,6 +37,15 @@ import {
 
 export const MAX_INPUT_LENGTH = 600;
 export const MAX_REPAIR_ROUNDS = 2;
+/**
+ * Stage-2 prompt budget. Measured on the 7 registered integrations (Dec 2026):
+ * the unrouted all-integration prompt was 7,801 tokens, while keyword-routed
+ * sample requests land at 2,869–3,927 tokens. Above this budget, examples are
+ * cut to the 3 with the most type overlap and the prompt is re-measured.
+ */
+export const STAGE2_PROMPT_TOKEN_BUDGET = 5500;
+/** How many few-shot examples survive budget trimming. */
+export const BUDGETED_EXAMPLE_LIMIT = 3;
 
 export type CompileV2Result =
   | { ok: true; name: string; workflow: Workflow; warnings: string[] }
@@ -35,6 +58,17 @@ export type CompileV2Result =
 export type CompileOptions = {
   now?: Date;
   timeZone?: string;
+};
+
+export type PromptBudgetOptions = {
+  budgetTokens?: number;
+  exampleLimit?: number;
+};
+
+export type BudgetedPrompt = {
+  prompt: string;
+  examples: CompilerExample[];
+  trimmed: boolean;
 };
 
 const DEFAULT_TIME_ZONE = "Asia/Kolkata";
@@ -68,16 +102,38 @@ const RULES = `Rules:
 12. Output JSON only — no markdown, no commentary.`;
 
 /**
- * Build the system prompt. Exported so tests can check catalog + example
- * filtering without calling a model.
+ * Stage-1 routing prompt: the index only (no fields), plus keyword hints.
+ * core and ai are always available, so the model should not list them.
+ */
+export function buildRouterSystemPrompt(
+  integrations: Integration[],
+  hintedIds: string[] = [],
+): string {
+  const hints =
+    hintedIds.length > 0
+      ? `\nKeyword hints (likely relevant): ${hintedIds.join(", ")}.`
+      : "";
+  return `You route a MailPilot automation request to integrations.
+
+Pick ONLY the integrations needed to build the workflow. core and ai are always included, so do not list them.
+Return JSON: {"integrations":["id",...]} using ids from the index below. Return [] when no app integration applies.
+If the requested ACTION is impossible with every integration, return {"integrations":[],"status":"unsupported","reason":"one short sentence"}.
+
+INTEGRATION INDEX
+${renderIndex(integrations)}${hints}`;
+}
+
+/**
+ * Build the stage-2 system prompt. Exported so tests and scripts can inspect
+ * catalog + example filtering without calling a model.
  */
 export function buildCompilerSystemPrompt(
   integrations: Integration[],
   options: CompileOptions = {},
+  examples: CompilerExample[] = filterExamples(integrations),
 ): string {
   const now = options.now ?? new Date();
   const timeZone = options.timeZone ?? DEFAULT_TIME_ZONE;
-  const examples = filterExamples(integrations);
   const exampleBlock =
     examples.length > 0
       ? `Examples:\n\n${examples
@@ -102,6 +158,102 @@ ${renderCatalog(integrations)}
 ${RULES}
 
 ${exampleBlock}`;
+}
+
+/** Keep the few-shot examples with the most type overlap with the selection. */
+export function selectRelevantExamples(
+  examples: CompilerExample[],
+  integrations: Integration[],
+  limit = BUDGETED_EXAMPLE_LIMIT,
+): CompilerExample[] {
+  const availableTypes = new Set<string>();
+  for (const integration of integrations) {
+    for (const trigger of integration.triggers) availableTypes.add(trigger.type);
+    for (const action of integration.actions) availableTypes.add(action.type);
+  }
+  return examples
+    .map((example, index) => ({
+      example,
+      index,
+      score: example.types.reduce(
+        (total, type) => total + (availableTypes.has(type) ? 1 : 0),
+        0,
+      ),
+    }))
+    .sort((a, b) => b.score - a.score || a.index - b.index)
+    .slice(0, limit)
+    .map((entry) => entry.example);
+}
+
+/**
+ * Build the stage-2 prompt within budget. If the full prompt is over budget,
+ * drop few-shot examples to the most relevant `exampleLimit` and rebuild.
+ */
+export function buildBudgetedCompilerPrompt(
+  integrations: Integration[],
+  options: CompileOptions = {},
+  budgetOptions: PromptBudgetOptions = {},
+): BudgetedPrompt {
+  const budget = budgetOptions.budgetTokens ?? STAGE2_PROMPT_TOKEN_BUDGET;
+  const limit = budgetOptions.exampleLimit ?? BUDGETED_EXAMPLE_LIMIT;
+  const available = filterExamples(integrations);
+  const fullPrompt = buildCompilerSystemPrompt(integrations, options, available);
+  if (estimateTokens(fullPrompt) <= budget) {
+    return { prompt: fullPrompt, examples: available, trimmed: false };
+  }
+  const examples = selectRelevantExamples(available, integrations, limit);
+  return {
+    prompt: buildCompilerSystemPrompt(integrations, options, examples),
+    examples,
+    trimmed: examples.length < available.length,
+  };
+}
+
+/** core and ai are cheap control-flow steps and always in the stage-2 catalog. */
+const ALWAYS_INCLUDED = new Set(["core", "ai"]);
+
+/** Map routed ids to integrations, always adding core/ai; unknown ids vanish. */
+export function selectIntegrations(
+  integrations: Integration[],
+  ids: string[],
+): Integration[] {
+  const wanted = new Set(ids);
+  return integrations.filter(
+    (integration) =>
+      ALWAYS_INCLUDED.has(integration.id) || wanted.has(integration.id),
+  );
+}
+
+type RoutingResult = {
+  ids: string[];
+  unsupportedReason?: string;
+};
+
+async function routeRequest(
+  input: string,
+  llm: LLMProvider,
+  integrations: Integration[],
+): Promise<RoutingResult> {
+  const hintedIds = matchIntegrationIds(input, integrations);
+  const messages: ChatMessage[] = [
+    { role: "system", content: buildRouterSystemPrompt(integrations, hintedIds) },
+    { role: "user", content: input },
+  ];
+  try {
+    const routed = await llm.generateJSON({
+      schema: routerOutputSchema,
+      messages,
+      temperature: 0,
+    });
+    if (routed.status === "unsupported" && routed.reason) {
+      return { ids: hintedIds, unsupportedReason: routed.reason };
+    }
+    return { ids: [...hintedIds, ...routed.integrations] };
+  } catch {
+    // Routing is an optimisation: if it fails, fall back to keyword hints so
+    // stage 2 can still compile (or report a provider error).
+    return { ids: hintedIds };
+  }
 }
 
 function buildRepairMessage(errors: string[]): string {
@@ -217,8 +369,19 @@ export async function compileWorkflow(
     };
   }
 
+  const routing = await routeRequest(input, llm, integrations);
+  if (routing.unsupportedReason) {
+    return {
+      ok: false,
+      kind: "unsupported",
+      message: routing.unsupportedReason,
+    };
+  }
+
+  const selected = selectIntegrations(integrations, routing.ids);
+  const { prompt } = buildBudgetedCompilerPrompt(selected, options);
   const messages: ChatMessage[] = [
-    { role: "system", content: buildCompilerSystemPrompt(integrations, options) },
+    { role: "system", content: prompt },
     { role: "user", content: input },
   ];
   const request = async (): Promise<CompilerOutput> =>
@@ -233,6 +396,8 @@ export async function compileWorkflow(
     if (first.status !== "ok") return nonOkResult(first);
 
     let output = first;
+    // Validation always sees the FULL registry, even if routing hid an
+    // integration from the catalog: the workflow is still safe to run.
     let validation: ValidationResult = validateWorkflow(
       output.workflow,
       integrations,

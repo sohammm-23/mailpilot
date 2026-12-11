@@ -96,3 +96,18 @@ export const compilerOutputSchema = z.discriminatedUnion("status", [
 
 export type CompilerOutput = z.infer<typeof compilerOutputSchema>;
 export type CompilerOkOutput = z.infer<typeof compilerOkSchema>;
+
+/**
+ * Stage-1 routing output. The model only picks integration ids; core and ai
+ * are always included by the compiler, and unknown ids are ignored.
+ */
+export const routerOutputSchema = z.strictObject({
+  integrations: z
+    .array(z.string().trim().min(1).max(80))
+    .max(20)
+    .default([]),
+  status: z.literal("unsupported").optional(),
+  reason: z.string().trim().min(1).max(500).optional(),
+});
+
+export type RouterOutput = z.infer<typeof routerOutputSchema>;
