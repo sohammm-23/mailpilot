@@ -98,7 +98,12 @@ const RULES = `Rules:
 7. Conditions look like {"left":"{{s1.amount}}","op":"gt","right":0}. Ops: eq, neq, gt, gte, lt, lte, contains, not_contains, starts_with, ends_with, matches_domain, exists, not_exists, is_true, is_false, in. A filter step STOPS the workflow when its conditions fail; a step's "when" only SKIPS that step.
 8. Trigger config values must satisfy the trigger's config fields (types and enums) and must be literal.
 9. Return "unsupported" ONLY when the ENTIRE request is impossible (send email, forward, delete, post to social media, read other apps). If a multi-part request has at least one buildable part, compile that part and put each impossible part in "notDone" (rule 13) instead of rejecting everything. Name the limitation from the catalog in "reason", one short sentence.
-10. Return "needs_info" only when an essential detail is missing and guessing would build the wrong workflow ("log my expenses" with no source). Ask ONE short question.
+10. "needs_info" is a LAST resort. Ask ONE short question only when the workflow literally cannot be built without the answer: no source at all ("log my expenses"), or a specific thing only the user can name ("my YouTube channel" with no channel given). Prefer a sensible general workflow over a question:
+   - Do NOT ask which bank/sender/app/merchant when a keyword or AI check covers all of them: "bank SMS saying debited" → ios.message_received with textContains ["debited"] (works for every bank); "bills from my bank" → ai.classify.
+   - iPhone triggers (app opened/closed, arrive/leave, NFC, focus) are bound to a specific app/place by the user when they set up the Shortcut, so their config filters are optional — leave them empty instead of asking "which app?".
+   - Never ask about details of something impossible: if the core action is impossible, answer "unsupported" immediately.
+   - When a reasonable assumption works, make it and build the workflow instead of asking.
+15. "Send me / tell me / notify me / remind me / alert me" means push.notify (the user's phone) unless they explicitly name another destination. mailpilot cannot send email or SMS; never treat "send me a summary" as email. For a periodic summary with no stated source, summarise the user's recent email (gmail.search) and calendar (calendar.list_events) when those are in the catalog.
 11. Indian context is common: ₹/Rs., "debited"/"credited", UPI, PNR, IRCTC, bank SMS. Read amounts and dates robustly.
 12. Output JSON only — no markdown, no commentary.
 13. Partial support: if the request has several parts and only SOME are impossible, build the workflow for the possible parts, return status "ok", and list each skipped part in "notDone" as one short sentence (e.g. "Forwarding email is not supported; only drafts can be created."). Never silently drop a requested part and never include a step for an impossible part.
@@ -120,6 +125,7 @@ export function buildRouterSystemPrompt(
 
 Pick ONLY the integrations needed to build the workflow. core and ai are always included, so do not list them.
 Return JSON: {"integrations":["id",...]} using ids from the index below. Return [] when no app integration applies.
+Defaults: "send/tell/notify/remind/alert me" → include push (when present). "log/record/track … (expenses, spending, attendance)" → include sheets. "summary of my week/day" with no source → include gmail, calendar and push. A schedule ("every Sunday", "at 8am") → include schedule.
 Only return {"integrations":[],"status":"unsupported","reason":"one short sentence"} when the ENTIRE request is impossible with every integration. If even one part of a multi-part request can be built (e.g. "push me today's date and my reminders" — the date is possible), return the integrations needed for the possible parts and do NOT set status.
 
 INTEGRATION INDEX

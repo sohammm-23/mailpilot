@@ -95,7 +95,8 @@ export const COVERAGE_CASES: CoverageCase[] = [
     request: "Add a calendar event every weekday at 9:30am for my standup",
     expect: {
       status: "ok",
-      triggerType: "schedule.*",
+      // Best answer: one recurring weekday event, created once.
+      triggerType: "core.run_once",
       mustIncludeSteps: ["calendar.create_event"],
     },
   },
@@ -237,6 +238,7 @@ export const COVERAGE_CASES: CoverageCase[] = [
     id: "push-youtube-video",
     request: "Push me when my YouTube channel posts a new video",
     expect: {
+      alsoAccept: ["needs_info"],
       status: "ok",
       triggerType: "youtube.new_video",
       mustIncludeSteps: ["push.notify"],
@@ -288,6 +290,7 @@ export const COVERAGE_CASES: CoverageCase[] = [
     id: "youtube-summary-push",
     request: "Summarize new videos from my YouTube channel and push them to me",
     expect: {
+      alsoAccept: ["needs_info"],
       status: "ok",
       triggerType: "youtube.new_video",
       mustIncludeSteps: ["ai.summarize", "push.notify"],

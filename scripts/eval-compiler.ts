@@ -15,7 +15,11 @@ import { config } from "dotenv";
 import type { LLMProvider } from "@/lib/llm/types";
 import type { Integration } from "@/lib/workflow/types";
 import { runCoverage } from "@/lib/workflow/compiler/coverage";
-import { COVERAGE_CASES } from "@/lib/workflow/compiler/coverage-cases";
+import { COVERAGE_CASES as ALL_CASES } from "@/lib/workflow/compiler/coverage-cases";
+
+/** EVAL_ONLY=id1,id2 runs a subset. */
+const ONLY = (process.env.EVAL_ONLY ?? "").split(",").map((id) => id.trim()).filter(Boolean);
+const COVERAGE_CASES = ONLY.length > 0 ? ALL_CASES.filter((c) => ONLY.includes(c.id)) : ALL_CASES;
 
 config({ path: ".env.local", quiet: true });
 
