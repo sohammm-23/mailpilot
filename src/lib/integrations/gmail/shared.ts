@@ -38,12 +38,12 @@ export type GmailMessageOutput = {
 export const GMAIL_MESSAGE_OUTPUT_FIELDS: FieldSpec[] = [
   { name: "gmailId", type: "string", description: "Gmail message id", required: true },
   { name: "threadId", type: "string", description: "Gmail thread id", required: true },
-  { name: "from", type: "string", description: "Raw From header, e.g. `Jane <jane@acme.com>`", required: true },
+  { name: "from", type: "string", description: "Raw From header, e.g. `Jane <jane@acme.com>`", required: true, untrusted: true },
   { name: "fromAddress", type: "string", description: "Lower-cased sender email address", required: true },
-  { name: "fromName", type: "string", description: "Sender display name, or an empty string", required: true },
+  { name: "fromName", type: "string", description: "Sender display name, or an empty string", required: true, untrusted: true },
   { name: "to", type: "string", description: "Raw To header", required: true },
-  { name: "subject", type: "string", description: "Subject line", required: true },
-  { name: "snippet", type: "string", description: "Gmail's short preview snippet", required: true },
+  { name: "subject", type: "string", description: "Subject line", required: true, untrusted: true },
+  { name: "snippet", type: "string", description: "Gmail's short preview snippet", required: true, untrusted: true },
   {
     name: "body",
     type: "string",
@@ -54,7 +54,7 @@ export const GMAIL_MESSAGE_OUTPUT_FIELDS: FieldSpec[] = [
   { name: "receivedAt", type: "datetime", description: "When Gmail received the message (ISO 8601)", required: true },
   { name: "labels", type: "string[]", description: "Label names on the message (not ids)", required: true },
   { name: "hasAttachment", type: "boolean", description: "True when any part has a filename", required: true },
-  { name: "attachmentNames", type: "string[]", description: "Filenames of every attachment", required: true },
+  { name: "attachmentNames", type: "string[]", description: "Filenames of every attachment", required: true, untrusted: true },
 ];
 
 /** Read the Google clients for this run. */

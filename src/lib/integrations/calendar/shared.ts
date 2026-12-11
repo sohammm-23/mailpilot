@@ -32,7 +32,7 @@ export type CalendarEventOutput = {
 
 export const CALENDAR_EVENT_OUTPUT_FIELDS: FieldSpec[] = [
   { name: "eventId", type: "string", description: "Google Calendar event id", required: true },
-  { name: "title", type: "string", description: "Event summary/title", required: true },
+  { name: "title", type: "string", description: "Event summary/title", required: true, untrusted: true },
   {
     name: "start",
     type: "datetime",
@@ -45,7 +45,7 @@ export const CALENDAR_EVENT_OUTPUT_FIELDS: FieldSpec[] = [
     description: "End as an ISO date-time, or `YYYY-MM-DD` for all-day events (exclusive)",
     required: true,
   },
-  { name: "location", type: "string", description: "Event location, or an empty string", required: true },
+  { name: "location", type: "string", description: "Event location, or an empty string", required: true, untrusted: true },
   {
     name: "description",
     type: "string",
