@@ -337,6 +337,70 @@ export const workflowRuns = pgTable(
   ],
 );
 
+// ---------------------------------------------------------------------------
+// Push + iOS Shortcuts + scanner state
+// ---------------------------------------------------------------------------
+
+/** Web Push subscriptions (one per installed device/browser). */
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    user_id: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull().unique(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    user_agent: text("user_agent"),
+    created_at: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    last_used_at: timestamp("last_used_at", { withTimezone: true }),
+  },
+  (table) => [index("push_subscriptions_user_idx").on(table.user_id)],
+);
+
+/**
+ * Per-user secret for the iPhone Shortcuts webhook. Only a SHA-256 hash of the
+ * token is stored; the plaintext is shown to the user once.
+ */
+export const iosTokens = pgTable(
+  "ios_tokens",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    user_id: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    token_hash: text("token_hash").notNull().unique(),
+    label: text("label"),
+    created_at: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    last_used_at: timestamp("last_used_at", { withTimezone: true }),
+    revoked_at: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (table) => [index("ios_tokens_user_idx").on(table.user_id)],
+);
+
+/** Durable watermarks for polling scanners (calendar changes, schedules...). */
+export const scanState = pgTable(
+  "scan_state",
+  {
+    user_id: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** e.g. "calendar.changes", "schedule:<automationId>" */
+    key: text("key").notNull(),
+    value: jsonb("value").$type<Record<string, unknown>>().notNull(),
+    updated_at: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.user_id, table.key] })],
+);
+
 export const approvals = pgTable(
   "approvals",
   {
