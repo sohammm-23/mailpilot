@@ -2,6 +2,9 @@ import { config } from "dotenv";
 import type { Job } from "pg-boss";
 
 import { JOBS, getBoss } from "../lib/queue";
+import { registerProcessMessageJob } from "./jobs/process-message";
+import { registerSyncMailboxJob } from "./jobs/sync-mailbox";
+import { POLL_ALL_JOB, registerPoller } from "./poller";
 
 // The worker runs outside Next.js, so load local env explicitly. Env access
 // inside getBoss() is lazy, so this runs before any connection is made.
@@ -15,12 +18,28 @@ function logJob(name: string, job: Job<JobData>): void {
   );
 }
 
+/** Jobs implemented in later milestones: register a logging placeholder only. */
+const PLACEHOLDER_JOBS = [
+  JOBS.RENEW_GMAIL_WATCH,
+  JOBS.DAILY_BRIEFING,
+  JOBS.CHECK_FOLLOWUPS,
+  JOBS.CLEANUP,
+] as const;
+
 async function main(): Promise<void> {
   const boss = await getBoss();
 
-  for (const name of Object.values(JOBS)) {
+  const queueNames = [...Object.values(JOBS), POLL_ALL_JOB];
+  for (const name of queueNames) {
     // createQueue is idempotent; keep policies at defaults for now.
     await boss.createQueue(name);
+  }
+
+  await registerSyncMailboxJob(boss);
+  await registerProcessMessageJob(boss);
+  await registerPoller(boss);
+
+  for (const name of PLACEHOLDER_JOBS) {
     await boss.work<JobData>(name, async (jobs: Job<JobData>[]) => {
       for (const job of jobs) {
         logJob(name, job);
@@ -29,7 +48,10 @@ async function main(): Promise<void> {
   }
 
   console.log(
-    `[worker] started; listening for jobs: ${Object.values(JOBS).join(", ")}`,
+    `[worker] started; listening for jobs: ${queueNames.join(", ")}`,
+  );
+  console.log(
+    `[worker] active handlers: ${JOBS.SYNC_MAILBOX}, ${JOBS.PROCESS_MESSAGE}, ${POLL_ALL_JOB}; placeholders: ${PLACEHOLDER_JOBS.join(", ")}`,
   );
 
   let shuttingDown = false;
