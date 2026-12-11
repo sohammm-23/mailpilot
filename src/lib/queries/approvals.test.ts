@@ -19,6 +19,8 @@ const row = {
   reason: "matched from_domain; archive the email",
   createdAt: new Date("2026-01-01T10:00:00Z"),
   automationName: "Newsletters",
+  workflowRunId: null,
+  stepId: null,
   emailFrom: "news@example.com",
   emailSubject: "Weekly digest",
 };
@@ -37,6 +39,20 @@ describe("listPendingApprovals", () => {
       automationName: "Newsletters",
       emailFrom: "news@example.com",
       emailSubject: "Weekly digest",
+    });
+  });
+
+  it("keeps the v2 run/step link for workflow approvals", async () => {
+    const mock = createQueryDbMock([
+      { ...row, workflowRunId: "run-1", stepId: "s3" },
+    ]);
+
+    const result = await listPendingApprovals(mock.db, "user-1");
+
+    expect(result[0]).toMatchObject({
+      workflowRunId: "run-1",
+      stepId: "s3",
+      automationName: "Newsletters",
     });
   });
 

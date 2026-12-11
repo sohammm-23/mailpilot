@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { SparklesIcon, WandSparklesIcon } from "lucide-react";
@@ -10,6 +11,12 @@ import {
   dryRunAutomationAction,
   saveAutomationAction,
 } from "@/app/(dashboard)/automations/actions";
+import {
+  MAX_AUTOMATION_TEXT_LENGTH,
+  type AutomationModeInput,
+} from "@/app/(dashboard)/automations/schema";
+import type { CompilePreview } from "@/app/(dashboard)/automations/display";
+import { WorkflowStepList } from "@/components/automations/workflow-step-list";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -38,18 +45,15 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import type {
-  CompileForUserResult,
-  DryRunResult,
-} from "@/lib/pipeline/services";
+import type { DryRunResult } from "@/lib/pipeline/services";
 
-const MAX_LENGTH = 500;
+const MAX_LENGTH = MAX_AUTOMATION_TEXT_LENGTH;
 
 const EXAMPLES = [
   "Star emails from recruiters about interviews",
   "Archive newsletters from news@example.com",
-  "Label invoices from Stripe as Finance and archive them",
-  "Send me a Telegram summary when I get a meeting invite",
+  "Add meeting invites to my calendar",
+  "Draft a polite reply to emails from my landlord",
 ] as const;
 
 const MODE_ITEMS = {
@@ -58,8 +62,8 @@ const MODE_ITEMS = {
   auto: "Auto",
 } as const;
 
-type Mode = keyof typeof MODE_ITEMS;
-type Preview = Extract<CompileForUserResult, { ok: true }>;
+type Mode = AutomationModeInput;
+type Preview = CompilePreview;
 
 function defaultName(text: string): string {
   const firstSentence = text.trim().split(/[.!?]/)[0] ?? text;
@@ -78,11 +82,14 @@ function formatDate(iso: string): string {
   });
 }
 
-export function NewAutomationForm() {
+export function NewAutomationForm({ initialText = "" }: { initialText?: string }) {
   const router = useRouter();
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initialText.slice(0, MAX_LENGTH));
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
+  const [needsInfo, setNeedsInfo] = useState<string | null>(null);
+  const [answer, setAnswer] = useState("");
+  const [unsupported, setUnsupported] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [mode, setMode] = useState<Mode>("suggest");
   const [dryRun, setDryRun] = useState<DryRunResult | null>(null);
@@ -92,21 +99,23 @@ export function NewAutomationForm() {
   const [isTesting, startTest] = useTransition();
   const [isSaving, startSave] = useTransition();
 
-  function resetPreview() {
+  function resetResult() {
     setPreview(null);
+    setNeedsInfo(null);
+    setAnswer("");
+    setUnsupported(null);
     setDryRun(null);
     setDryRunError(null);
-    setError(null);
   }
 
   function handleTextChange(value: string) {
     setText(value.slice(0, MAX_LENGTH));
-    if (preview) resetPreview();
+    resetResult();
+    setError(null);
   }
 
-  function handleCompile() {
-    if (isCompiling) return;
-    const trimmed = text.trim();
+  function runCompile(source: string) {
+    const trimmed = source.trim();
     if (!trimmed) {
       setError("Describe what this automation should do.");
       return;
@@ -114,9 +123,7 @@ export function NewAutomationForm() {
 
     startCompile(async () => {
       setError(null);
-      setPreview(null);
-      setDryRun(null);
-      setDryRunError(null);
+      resetResult();
 
       try {
         const result = await compileAutomationAction({ text: trimmed });
@@ -124,17 +131,38 @@ export function NewAutomationForm() {
           setError(result.error);
           return;
         }
-        if (!result.data.ok) {
-          setError(result.data.error);
+
+        const data = result.data;
+        if (!data.ok) {
+          if (data.needsInfo) {
+            setNeedsInfo(data.error);
+          } else {
+            setUnsupported(data.error);
+          }
           return;
         }
 
-        setPreview(result.data);
-        setName(result.data.name ?? defaultName(trimmed));
+        setPreview(data);
+        setName(data.name ?? defaultName(trimmed));
       } catch {
         setError("Could not reach the server. Please try again.");
       }
     });
+  }
+
+  function handleCompile() {
+    if (isCompiling) return;
+    runCompile(text);
+  }
+
+  function handleContinue() {
+    if (isCompiling) return;
+    const addition = answer.trim();
+    if (!addition) return;
+
+    const combined = `${text.trim()}\n${addition}`.slice(0, MAX_LENGTH);
+    setText(combined);
+    runCompile(combined);
   }
 
   function handleDryRun() {
@@ -143,7 +171,7 @@ export function NewAutomationForm() {
     startTest(async () => {
       setDryRunError(null);
       try {
-        const result = await dryRunAutomationAction({ rule: preview.rule });
+        const result = await dryRunAutomationAction({ workflow: preview.workflow });
         if (!result.ok) {
           setDryRunError(result.error);
           return;
@@ -162,8 +190,8 @@ export function NewAutomationForm() {
       try {
         const result = await saveAutomationAction({
           name,
-          sourceText: text,
-          rule: preview.rule,
+          sourceText: text.trim(),
+          workflow: preview.workflow,
           mode,
         });
         if (!result.ok) {
@@ -175,7 +203,7 @@ export function NewAutomationForm() {
         setText("");
         setName("");
         setMode("suggest");
-        resetPreview();
+        resetResult();
         router.refresh();
       } catch {
         toast.error("Could not save the automation. Please try again.");
@@ -194,8 +222,9 @@ export function NewAutomationForm() {
           New automation
         </CardTitle>
         <CardDescription>
-          Describe the rule in plain English. We compile it to a safe rule, then
-          you can test it on your last 25 emails before saving.
+          Describe what should happen in plain English. We compile it into a
+          workflow, show you each step, and let you test it on recent data before
+          saving.
         </CardDescription>
       </CardHeader>
 
@@ -207,8 +236,8 @@ export function NewAutomationForm() {
             value={text}
             onChange={(event) => handleTextChange(event.target.value)}
             maxLength={MAX_LENGTH}
-            rows={3}
-            placeholder="Star emails from recruiters about interviews"
+            rows={4}
+            placeholder="When I get a bank SMS saying debited, log it to my expense sheet"
             disabled={busy}
             aria-describedby="automation-text-count"
           />
@@ -216,8 +245,8 @@ export function NewAutomationForm() {
             id="automation-text-count"
             className="flex justify-between gap-2 text-xs text-muted-foreground"
           >
-            <span>One sentence works best.</span>
-            <span className={remaining < 50 ? "text-amber-600" : undefined}>
+            <span>One or two sentences works best.</span>
+            <span className={remaining < 60 ? "text-amber-600" : undefined}>
               {text.length}/{MAX_LENGTH}
             </span>
           </div>
@@ -264,6 +293,51 @@ export function NewAutomationForm() {
           </p>
         ) : null}
 
+        {needsInfo ? (
+          <div className="flex flex-col gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4">
+            <p className="text-sm font-medium text-amber-900 dark:text-amber-200">
+              {needsInfo}
+            </p>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="automation-answer">Your answer</Label>
+              <Input
+                id="automation-answer"
+                value={answer}
+                onChange={(event) => setAnswer(event.target.value)}
+                placeholder="Type the missing detail"
+                disabled={busy}
+              />
+            </div>
+            <div>
+              <Button
+                type="button"
+                onClick={handleContinue}
+                disabled={busy || answer.trim().length === 0}
+              >
+                {isCompiling ? "Re-reading…" : "Continue"}
+              </Button>
+            </div>
+          </div>
+        ) : null}
+
+        {unsupported ? (
+          <div className="flex flex-col gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-4">
+            <p className="text-sm text-destructive">{unsupported}</p>
+            <p className="text-xs text-muted-foreground">
+              See what mailpilot can automate today, or try wording it
+              differently.
+            </p>
+            <div>
+              <Link
+                href="/integrations"
+                className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+              >
+                What can I automate? →
+              </Link>
+            </div>
+          </div>
+        ) : null}
+
         {preview ? (
           <div className="flex flex-col gap-4 rounded-xl border border-border/70 bg-muted/30 p-4">
             <div className="flex flex-col gap-1.5">
@@ -292,14 +366,21 @@ export function NewAutomationForm() {
               </ul>
             ) : null}
 
-            <div className="flex flex-wrap items-end gap-3">
+            <div className="flex flex-col gap-2">
+              <span className="text-xs font-medium text-muted-foreground">
+                The steps
+              </span>
+              <WorkflowStepList display={preview.display} />
+            </div>
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="automation-mode">When it matches</Label>
                 <Select
                   items={MODE_ITEMS}
                   value={mode}
                   onValueChange={(value) => {
-                    if (value) setMode(value);
+                    if (value) setMode(value as Mode);
                   }}
                   disabled={busy}
                 >
@@ -320,7 +401,7 @@ export function NewAutomationForm() {
                 onClick={handleDryRun}
                 disabled={busy}
               >
-                {isTesting ? "Testing…" : "Test on my last 25 emails"}
+                {isTesting ? "Testing…" : "Test on recent data"}
               </Button>
 
               <Button
@@ -334,7 +415,7 @@ export function NewAutomationForm() {
 
             <p className="text-xs text-muted-foreground">
               Suggest only logs what it would do · Ask first waits for your
-              approval · Auto does it.
+              approval · Auto does it. Every action is logged and can be undone.
             </p>
 
             {dryRunError ? (
@@ -364,64 +445,81 @@ function DryRunResults({ result }: { result: DryRunResult }) {
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <Badge variant="secondary">
-          {result.matches.length} of {result.scanned} emails matched
+          {result.matches.length} of {result.scanned} events matched
         </Badge>
         <span className="text-xs text-muted-foreground">
           Nothing was changed — this is only a test.
         </span>
       </div>
 
+      {result.message ? (
+        <p className="rounded-lg border border-border/70 bg-background px-3 py-4 text-sm text-muted-foreground">
+          {result.message}
+        </p>
+      ) : null}
+
       {result.skipped > 0 ? (
         <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
-          {result.skipped} email{result.skipped === 1 ? "" : "s"} could not be
+          {result.skipped} event{result.skipped === 1 ? "" : "s"} could not be
           checked (the AI check failed or hit a quota limit).
         </p>
       ) : null}
 
-      {result.matches.length === 0 ? (
+      {!result.message && result.matches.length === 0 ? (
         <p className="rounded-lg border border-border/70 bg-background px-3 py-4 text-sm text-muted-foreground">
-          No matches in your last {result.scanned || 25} emails. Try wording the
-          rule a little differently, or save it and let it run on new mail.
+          No matches in the recent data we scanned. Try wording the rule a
+          little differently, or save it and let it run on new events.
         </p>
-      ) : (
-        <div className="max-h-80 overflow-y-auto rounded-lg border border-border/70 bg-background">
+      ) : null}
+
+      {result.matches.length > 0 ? (
+        <div className="overflow-x-auto rounded-lg border border-border/70 bg-background">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>From</TableHead>
-                <TableHead>Subject</TableHead>
-                <TableHead>Date</TableHead>
-                <TableHead>Why it matched</TableHead>
-                <TableHead>What it would do</TableHead>
+                <TableHead>What triggered it</TableHead>
+                <TableHead>When</TableHead>
+                <TableHead>What would happen</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {result.matches.map((match) => (
-                <TableRow key={match.gmailId}>
-                  <TableCell className="max-w-40 truncate" title={match.from}>
-                    {match.from || "Unknown sender"}
-                  </TableCell>
-                  <TableCell
-                    className="max-w-56 truncate whitespace-normal"
-                    title={match.subject}
-                  >
-                    {match.subject || "(no subject)"}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap text-muted-foreground">
-                    {formatDate(match.receivedAt)}
-                  </TableCell>
-                  <TableCell className="max-w-56 whitespace-normal text-xs text-muted-foreground">
-                    {match.reasons.join(" · ")}
-                  </TableCell>
-                  <TableCell className="max-w-48 whitespace-normal text-xs">
-                    {match.actions.join(", ")}
-                  </TableCell>
-                </TableRow>
-              ))}
+              {result.matches.map((match) => {
+                const happened = [...match.reasons, ...match.actions];
+                return (
+                  <TableRow key={match.gmailId}>
+                    <TableCell className="max-w-64 whitespace-normal">
+                      <p className="font-medium">
+                        {match.subject || match.from || "Recent event"}
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {match.subject && match.from
+                          ? match.from
+                          : `event ${match.gmailId}`}
+                      </p>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-muted-foreground">
+                      {formatDate(match.receivedAt)}
+                    </TableCell>
+                    <TableCell className="max-w-72 whitespace-normal text-xs">
+                      {happened.length > 0 ? (
+                        <ol className="flex list-decimal flex-col gap-1 pl-4">
+                          {happened.map((line, index) => (
+                            <li key={`${match.gmailId}-${index}`}>{line}</li>
+                          ))}
+                        </ol>
+                      ) : (
+                        <span className="text-muted-foreground">
+                          matched, no steps ran
+                        </span>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </div>
-      )}
+      ) : null}
     </div>
   );
 }

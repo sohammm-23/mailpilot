@@ -9,6 +9,7 @@ import {
   setAutomationEnabledAction,
   updateAutomationModeAction,
 } from "@/app/(dashboard)/automations/actions";
+import { IntegrationIcon } from "@/components/integrations/integration-icon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -59,6 +60,10 @@ export type AutomationCardProps = {
   description: string;
   mode: Mode;
   enabled: boolean;
+  /** v2 presentation metadata. */
+  triggerTitle?: string | null;
+  triggerType?: string | null;
+  stepCount?: number;
 };
 
 export function AutomationCard({
@@ -67,6 +72,9 @@ export function AutomationCard({
   description,
   mode,
   enabled,
+  triggerTitle,
+  triggerType,
+  stepCount,
 }: AutomationCardProps) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -176,7 +184,18 @@ export function AutomationCard({
         </div>
       </CardHeader>
 
-      <CardContent>
+      <CardContent className="flex flex-col gap-2">
+        {triggerTitle ? (
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <IntegrationIcon id={triggerType?.split(".")[0] ?? "core"} />
+            <span className="text-foreground/80">{triggerTitle}</span>
+            {typeof stepCount === "number" ? (
+              <span>
+                · {stepCount} step{stepCount === 1 ? "" : "s"}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
         <p className="text-sm text-muted-foreground">{description}</p>
       </CardContent>
 

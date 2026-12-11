@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseActivityFilters, undoActionInputSchema } from "./schema";
+import { parseActivityFilters, parseActivityTab, undoActionInputSchema } from "./schema";
 
 const uuid = "11111111-1111-4111-8111-111111111111";
 
@@ -34,6 +34,18 @@ describe("parseActivityFilters", () => {
     expect(parseActivityFilters({ page: "abc" }).page).toBe(0);
     expect(parseActivityFilters({ page: "-1" }).page).toBe(0);
     expect(parseActivityFilters({ page: "1.5" }).page).toBe(0);
+  });
+});
+
+describe("parseActivityTab", () => {
+  it("defaults to the action log", () => {
+    expect(parseActivityTab(undefined)).toBe("actions");
+    expect(parseActivityTab("nope")).toBe("actions");
+  });
+
+  it("accepts the runs tab", () => {
+    expect(parseActivityTab("runs")).toBe("runs");
+    expect(parseActivityTab(["runs", "actions"])).toBe("runs");
   });
 });
 

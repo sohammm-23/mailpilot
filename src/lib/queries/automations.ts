@@ -17,6 +17,8 @@ export type AutomationRecord = {
   name: string;
   sourceText: string;
   compiledRule: Record<string, unknown>;
+  triggerType: string | null;
+  version: number;
   mode: AutomationMode;
   enabled: boolean;
   createdAt: Date;
@@ -31,6 +33,8 @@ function mapAutomation(
     name: row.name,
     sourceText: row.source_text,
     compiledRule: row.compiled_rule,
+    triggerType: row.trigger_type,
+    version: row.version,
     mode: row.mode,
     enabled: row.enabled,
     createdAt: row.created_at,

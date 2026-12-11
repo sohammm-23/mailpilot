@@ -39,6 +39,8 @@ describe("listAutomations", () => {
         name: "Interview invites",
         sourceText: row.source_text,
         compiledRule: row.compiled_rule,
+        triggerType: null,
+        version: 1,
         mode: "suggest",
         enabled: true,
         createdAt: row.created_at,

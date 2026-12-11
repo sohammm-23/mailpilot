@@ -18,6 +18,9 @@ function makeRow(overrides: Record<string, unknown> = {}) {
     error: null,
     createdAt: new Date("2026-01-01T10:00:00Z"),
     automationName: "Interview invites",
+    workflowRunId: null,
+    stepId: null,
+    undoPayload: null,
     ...overrides,
   };
 }
@@ -46,6 +49,24 @@ describe("listActivity", () => {
     await listActivity(mock.db, "user-1");
 
     expect(collectSqlParams(whereArgument(mock))).toContain("user-1");
+  });
+
+  it("exposes the v2 run/step link and whether an undo payload exists", async () => {
+    const mock = createQueryDbMock([
+      makeRow({
+        workflowRunId: "run-1",
+        stepId: "s2",
+        undoPayload: { gmailId: "gmail-1" },
+      }),
+    ]);
+
+    const page = await listActivity(mock.db, "user-1");
+
+    expect(page.entries[0]).toMatchObject({
+      workflowRunId: "run-1",
+      stepId: "s2",
+      hasUndoPayload: true,
+    });
   });
 
   it("adds the status filter to the where clause", async () => {

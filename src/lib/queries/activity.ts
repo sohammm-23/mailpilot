@@ -18,6 +18,11 @@ export type ActivityEntry = {
   error: string | null;
   createdAt: Date;
   automationName: string | null;
+  /** v2: the run + step that produced this side effect. */
+  workflowRunId: string | null;
+  stepId: string | null;
+  /** v2 undo is only offered when a payload was persisted. */
+  hasUndoPayload: boolean;
 };
 
 export type ListActivityOptions = {
@@ -43,6 +48,9 @@ type ActivityRow = {
   error: string | null;
   createdAt: Date;
   automationName: string | null;
+  workflowRunId: string | null;
+  stepId: string | null;
+  undoPayload: Record<string, unknown> | null;
 };
 
 function mapEntry(row: ActivityRow): ActivityEntry {
@@ -56,6 +64,9 @@ function mapEntry(row: ActivityRow): ActivityEntry {
     error: row.error,
     createdAt: row.createdAt,
     automationName: row.automationName,
+    workflowRunId: row.workflowRunId,
+    stepId: row.stepId,
+    hasUndoPayload: row.undoPayload !== null && row.undoPayload !== undefined,
   };
 }
 
@@ -86,6 +97,9 @@ export async function listActivity(
       error: actionLog.error,
       createdAt: actionLog.created_at,
       automationName: automations.name,
+      workflowRunId: actionLog.workflow_run_id,
+      stepId: actionLog.step_id,
+      undoPayload: actionLog.undo_payload,
     })
     .from(actionLog)
     // Joining on the owner too means a malformed automation_id can never leak

@@ -18,6 +18,9 @@ export type PendingApproval = {
   reason: string;
   createdAt: Date;
   automationName: string | null;
+  /** v2: the run + step that paused for approval. */
+  workflowRunId: string | null;
+  stepId: string | null;
   /** Mailbox metadata when the message has not expired yet. */
   emailFrom: string | null;
   emailSubject: string | null;
@@ -32,6 +35,8 @@ type PendingApprovalRow = {
   reason: string;
   createdAt: Date;
   automationName: string | null;
+  workflowRunId: string | null;
+  stepId: string | null;
   emailFrom: string | null;
   emailSubject: string | null;
 };
@@ -46,6 +51,8 @@ function mapApproval(row: PendingApprovalRow): PendingApproval {
     reason: row.reason,
     createdAt: row.createdAt,
     automationName: row.automationName,
+    workflowRunId: row.workflowRunId,
+    stepId: row.stepId,
     emailFrom: row.emailFrom,
     emailSubject: row.emailSubject,
   };
@@ -66,6 +73,8 @@ export async function listPendingApprovals(
       reason: actionLog.reason,
       createdAt: actionLog.created_at,
       automationName: automations.name,
+      workflowRunId: actionLog.workflow_run_id,
+      stepId: actionLog.step_id,
       emailFrom: messages.from_address,
       emailSubject: messages.subject,
     })

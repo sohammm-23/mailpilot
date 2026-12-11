@@ -15,6 +15,7 @@ export function DashboardNav({ pendingApprovals }: { pendingApprovals: number })
 
   const items: NavItem[] = [
     { href: "/automations", label: "Automations" },
+    { href: "/integrations", label: "Integrations" },
     { href: "/activity", label: "Activity" },
     { href: "/approvals", label: "Approvals", badge: pendingApprovals },
     { href: "/settings", label: "Settings" },
@@ -34,7 +35,7 @@ export function DashboardNav({ pendingApprovals }: { pendingApprovals: number })
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+              "flex min-h-11 shrink-0 items-center gap-1.5 rounded-md px-2.5 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
               active && "bg-muted text-foreground",
             )}
           >

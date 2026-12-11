@@ -5,12 +5,34 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getDb } from "@/lib/db";
 import { listPendingApprovals } from "@/lib/queries/approvals";
 import { requireUser } from "@/lib/session";
+import { getRegistry } from "@/lib/workflow/app";
+import type { WorkflowRegistry } from "@/lib/workflow/registry";
 
 export const instant = false;
+
+function humanizeActionType(type: string): string {
+  return type.replace(/[._]+/g, " ").trim() || type;
+}
+
+/** v1 approvals describe the action; v2 approvals show the step's action. */
+function approvalActionLabel(
+  approval: { action: string; params: Record<string, unknown>; workflowRunId: string | null },
+  registry: WorkflowRegistry,
+): string {
+  if (!approval.workflowRunId) {
+    return describeStoredAction(approval.action, approval.params);
+  }
+  try {
+    return registry.getAction(approval.action).title;
+  } catch {
+    return humanizeActionType(approval.action);
+  }
+}
 
 export default async function ApprovalsPage() {
   const user = await requireUser();
   const approvals = await listPendingApprovals(getDb(), user.id);
+  const registry = getRegistry();
 
   return (
     <div className="flex flex-col gap-6">
@@ -42,10 +64,11 @@ export default async function ApprovalsPage() {
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex flex-col gap-1">
                     <p className="text-sm font-medium">
-                      {describeStoredAction(approval.action, approval.params)}
+                      {approvalActionLabel(approval, registry)}
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {approval.automationName ?? "Deleted automation"}
+                      {approval.stepId ? ` · ${approval.stepId}` : ""}
                     </p>
                   </div>
                   <time

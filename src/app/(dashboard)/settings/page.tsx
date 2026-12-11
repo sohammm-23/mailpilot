@@ -1,3 +1,6 @@
+import Link from "next/link";
+import { BellIcon, SmartphoneIcon } from "lucide-react";
+
 import { formatDateTime, formatRelativeTime } from "@/app/(dashboard)/_lib/format";
 import { LlmSettingsForm } from "@/components/settings/llm-settings-form";
 import { Badge } from "@/components/ui/badge";
@@ -94,6 +97,44 @@ export default async function SettingsPage() {
           </p>
         </CardContent>
       </Card>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Link
+          href="/settings/notifications"
+          className="rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <Card className="h-full transition-colors hover:bg-muted/40">
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <BellIcon className="size-4" />
+                <CardTitle>Notifications</CardTitle>
+              </div>
+              <CardDescription>
+                Get a push notification when an automation runs or needs your
+                approval.
+              </CardDescription>
+            </CardHeader>
+          </Card>
+        </Link>
+
+        <Link
+          href="/settings/iphone"
+          className="rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <Card className="h-full transition-colors hover:bg-muted/40">
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <SmartphoneIcon className="size-4" />
+                <CardTitle>iPhone Shortcuts</CardTitle>
+              </div>
+              <CardDescription>
+                Trigger automations from Message received, app opened, arrive,
+                time, focus and more.
+              </CardDescription>
+            </CardHeader>
+          </Card>
+        </Link>
+      </div>
 
       <Card className="opacity-70">
         <CardHeader>
