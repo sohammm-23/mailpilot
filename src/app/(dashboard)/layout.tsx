@@ -1,17 +1,14 @@
 import Link from "next/link";
 
+import { DashboardNav } from "@/components/dashboard-nav";
 import { SignOutButton } from "@/components/sign-out-button";
+import { Toaster } from "@/components/ui/sonner";
+import { getDb } from "@/lib/db";
+import { countPendingApprovals } from "@/lib/queries/approvals";
 import { requireUser } from "@/lib/session";
 
 // Every dashboard route reads the session cookie; render them per request.
 export const instant = false;
-
-const navItems = [
-  { href: "/automations", label: "Automations" },
-  { href: "/activity", label: "Activity" },
-  { href: "/approvals", label: "Approvals" },
-  { href: "/settings", label: "Settings" },
-] as const;
 
 export default async function DashboardLayout({
   children,
@@ -19,6 +16,7 @@ export default async function DashboardLayout({
   children: React.ReactNode;
 }) {
   const user = await requireUser();
+  const pendingApprovals = await countPendingApprovals(getDb(), user.id);
 
   return (
     <div className="flex min-h-full flex-1 flex-col bg-background">
@@ -34,17 +32,7 @@ export default async function DashboardLayout({
             mailpilot
           </Link>
 
-          <nav className="flex items-center gap-1 overflow-x-auto text-sm">
-            {navItems.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="rounded-md px-2.5 py-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
+          <DashboardNav pendingApprovals={pendingApprovals} />
 
           <div className="ml-auto flex min-w-0 items-center gap-2">
             <span
@@ -61,6 +49,8 @@ export default async function DashboardLayout({
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6">
         {children}
       </main>
+
+      <Toaster position="bottom-right" richColors closeButton />
     </div>
   );
 }

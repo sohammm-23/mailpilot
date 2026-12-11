@@ -152,7 +152,7 @@
 const PROJECT = {
   name: "mailpilot",
   tagline: "Free, AI-powered email automations written in plain English",
-  lastUpdated: "2026-12-11",
+  lastUpdated: "2026-12-11 (late)",
 
   milestones: [
     {
@@ -175,8 +175,8 @@ const PROJECT = {
       doneWhen: "You can sign in with Google",
       tasks: [
         { text: "Answer open decisions (Telegram, scope)", status: "done" },
-        { text: "Create Google Cloud project + enable Gmail & Calendar APIs (you — see docs/GOOGLE_SETUP.md)", status: "todo" },
-        { text: "OAuth consent screen in testing mode + add test users (you)", status: "todo" },
+        { text: "Create Google Cloud project + enable Gmail & Calendar APIs (you — see docs/GOOGLE_SETUP.md)", status: "done" },
+        { text: "OAuth consent screen in testing mode + add test users (you)", status: "done" },
         { text: "Scaffold Next.js + Tailwind + shadcn/ui", status: "done" },
         { text: "Postgres + Drizzle schema + first migration", status: "done" },
         { text: "Google sign-in with offline access (refresh token)", status: "done" },
@@ -208,8 +208,8 @@ const PROJECT = {
         { text: "English → rule compiler with validation + retry", status: "done" },
         { text: "Evaluator: deterministic first, batched semantic questions", status: "done" },
         { text: "Classification cache by message ID", status: "done" },
-        { text: "Actions: star, label, archive, mark read", status: "in_progress" },
-        { text: "Automations UI: type English, see rule in plain words", status: "todo" },
+        { text: "Actions: star, label, archive, mark read", status: "done" },
+        { text: "Automations UI: type English, see rule in plain words", status: "in_progress" },
       ],
     },
     {
@@ -218,11 +218,11 @@ const PROJECT = {
       goal: "Make it trustworthy",
       doneWhen: "You can test on old email and undo actions",
       tasks: [
-        { text: "Dry-run against last 100 emails + results table", status: "todo" },
-        { text: "action_log with reason + undo payload", status: "in_progress" },
-        { text: "Idempotency keys (message + automation + action)", status: "in_progress" },
-        { text: "Activity timeline UI with one-click undo", status: "todo" },
-        { text: "Trust modes: suggest / approve / auto", status: "in_progress" },
+        { text: "Dry-run against last 100 emails + results table", status: "in_progress" },
+        { text: "action_log with reason + undo payload", status: "done" },
+        { text: "Idempotency keys (message + automation + action)", status: "done" },
+        { text: "Activity timeline UI with one-click undo", status: "in_progress" },
+        { text: "Trust modes: suggest / approve / auto", status: "done" },
       ],
     },
     {
@@ -231,9 +231,9 @@ const PROJECT = {
       goal: "Meetings from email land in your calendar",
       doneWhen: "A meeting email becomes a calendar event, with a conflict check",
       tasks: [
-        { text: "Extract event details (title, time, timezone, link)", status: "in_progress" },
-        { text: "Free/busy conflict check", status: "in_progress" },
-        { text: "Create event + undo (delete event)", status: "todo" },
+        { text: "Extract event details (title, time, timezone, link)", status: "done" },
+        { text: "Free/busy conflict check", status: "done" },
+        { text: "Create event + undo (delete event)", status: "in_progress" },
       ],
     },
     {
