@@ -12,6 +12,7 @@ import { FEEDS_SCAN_JOB, registerFeedsScanJob } from "./jobs/feeds-scan";
 import { registerProcessMessageJob } from "./jobs/process-message";
 import { registerRunWorkflowJob } from "./jobs/run-workflow";
 import { registerScannerJob } from "./jobs/scanners";
+import { registerSheetsScanJob } from "./jobs/sheets-scan";
 import { SCHEDULE_TICK_JOB, registerScheduleTickJob } from "./jobs/schedule-tick";
 import { registerSyncMailboxJob } from "./jobs/sync-mailbox";
 import { POLL_ALL_JOB, registerPoller } from "./poller";
@@ -69,6 +70,7 @@ async function main(): Promise<void> {
   await registerScannerJob(boss);
   await registerScheduleTickJob(boss);
   await registerFeedsScanJob(boss);
+  await registerSheetsScanJob(boss);
   await registerPoller(boss);
 
   for (const name of PLACEHOLDER_JOBS) {

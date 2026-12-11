@@ -15,6 +15,7 @@ export function DashboardNav({ pendingApprovals }: { pendingApprovals: number })
 
   const items: NavItem[] = [
     { href: "/automations", label: "Automations" },
+    { href: "/spending", label: "Spending" },
     { href: "/integrations", label: "Integrations" },
     { href: "/activity", label: "Activity" },
     { href: "/approvals", label: "Approvals", badge: pendingApprovals },
