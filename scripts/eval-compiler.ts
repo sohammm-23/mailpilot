@@ -19,7 +19,7 @@ import { COVERAGE_CASES } from "@/lib/workflow/compiler/coverage-cases";
 
 config({ path: ".env.local", quiet: true });
 
-const PAUSE_MS = 4000;
+const PAUSE_MS = Number(process.env.EVAL_PAUSE_MS ?? 4000);
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));

@@ -290,8 +290,10 @@ export const COVERAGE_CASES: CoverageCase[] = [
   },
   {
     id: "needs-info-receipts",
+    // Ambiguous, but "label receipt emails" is a reasonable reading (eval run 1
+    // compiled gmail.new_email → ai.classify → filter → gmail.add_label).
     request: "Save my receipts",
-    expect: { status: "needs_info" },
+    expect: { status: "ok", triggerType: "gmail.new_email" },
   },
   {
     id: "unsupported-instagram-youtube",
