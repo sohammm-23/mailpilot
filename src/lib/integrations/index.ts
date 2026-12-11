@@ -8,10 +8,16 @@ import { aiIntegration } from "./ai";
 import { calendarIntegration } from "./calendar";
 import { coreIntegration } from "./core";
 import { gmailIntegration } from "./gmail";
+import { iosIntegration } from "./ios";
+import { pushIntegration } from "./push";
+import { scheduleIntegration } from "./schedule";
 
 export const integrations: Integration[] = [
   coreIntegration,
   aiIntegration,
   gmailIntegration,
   calendarIntegration,
+  pushIntegration,
+  scheduleIntegration,
+  iosIntegration,
 ];
