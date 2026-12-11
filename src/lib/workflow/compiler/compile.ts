@@ -249,7 +249,14 @@ async function routeRequest(
       temperature: 0,
     });
     if (routed.status === "unsupported" && routed.reason) {
-      return { ids: hintedIds, unsupportedReason: routed.reason };
+      // Only trust a stage-1 rejection when the request names none of our
+      // apps. If it mentions one (email, calendar, SMS…), stage 2 gets a chance
+      // to build the possible part — costs one call, avoids wrong rejections.
+      const hintedApps = hintedIds.filter((id) => !ALWAYS_INCLUDED.has(id));
+      if (hintedApps.length === 0) {
+        return { ids: hintedIds, unsupportedReason: routed.reason };
+      }
+      return { ids: [...hintedIds, ...routed.integrations] };
     }
     return { ids: [...hintedIds, ...routed.integrations] };
   } catch {

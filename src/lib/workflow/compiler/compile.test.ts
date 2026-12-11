@@ -360,9 +360,9 @@ describe("two-stage routing", () => {
       },
     ]);
     const result = await compileWorkflow(
-      "post on Instagram when I upload to YouTube",
+      "post a story on Instagram every morning",
       llm,
-      integrations,
+      integrations.filter((i) => !["schedule"].includes(i.id)),
     );
     expect(result).toEqual({
       ok: false,
@@ -370,6 +370,24 @@ describe("two-stage routing", () => {
       message: "posting to Instagram is not supported",
     });
     expect(llm.calls).toHaveLength(1);
+  });
+
+  it("does not trust a stage-1 rejection when the request names one of our apps", async () => {
+    const llm = new ScriptedProvider([
+      { integrations: [], status: "unsupported", reason: "forwarding is not supported" },
+      {
+        status: "unsupported",
+        reason: "MailPilot cannot forward emails (drafts only).",
+      },
+    ]);
+    const result = await compileWorkflow(
+      "forward invoice emails to my accountant",
+      llm,
+      integrations,
+    );
+    // Stage 2 ran (2 calls) and gave the catalog-grounded answer.
+    expect(llm.calls).toHaveLength(2);
+    expect(result).toMatchObject({ ok: false, kind: "unsupported" });
   });
 
   it("tells the router to short-circuit only when the entire request is impossible", () => {
