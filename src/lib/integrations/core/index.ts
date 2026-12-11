@@ -18,6 +18,7 @@ import type {
   Integration,
   Json,
   JsonObject,
+  TriggerDef,
 } from "@/lib/workflow/types";
 
 // ---------------------------------------------------------------------------
@@ -274,6 +275,47 @@ export const formatAction: ActionDef = {
 };
 
 // ---------------------------------------------------------------------------
+// core.run_once — one-off requests ("add a dentist appointment Friday 4pm")
+// ---------------------------------------------------------------------------
+
+export const RUN_ONCE_TRIGGER_TYPE = "core.run_once";
+
+const runOnceConfigSchema = z.object({}).strict();
+
+export const runOnceTrigger: TriggerDef<
+  z.infer<typeof runOnceConfigSchema>,
+  { ranAt: string }
+> = {
+  type: RUN_ONCE_TRIGGER_TYPE,
+  title: "Run once, right after saving",
+  description:
+    "For one-off requests with no recurring trigger (e.g. 'add my dentist appointment on Friday 4pm', 'create a yearly birthday event'). Runs a single time when the automation is saved.",
+  configSchema: runOnceConfigSchema,
+  configFields: [],
+  outputFields: [
+    { name: "ranAt", type: "datetime", description: "When it ran", required: true },
+  ],
+  examples: [
+    "Add my mom's birthday on 12 March every year",
+    "Put a dentist appointment on my calendar Friday at 4pm",
+  ],
+  async hydrate(event) {
+    return { ranAt: event.occurredAt };
+  },
+};
+
+/** The single event a run-once automation receives (eventId = automation id → fires once). */
+export function runOnceEvent(userId: string, automationId: string, now = new Date()) {
+  return {
+    userId,
+    triggerType: RUN_ONCE_TRIGGER_TYPE,
+    eventId: `run_once:${automationId}`,
+    ref: {},
+    occurredAt: now.toISOString(),
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Integration
 // ---------------------------------------------------------------------------
 
@@ -281,9 +323,9 @@ export const coreIntegration: Integration = {
   id: "core",
   title: "Built-in steps",
   description:
-    "Filtering and formatting steps that run inside MailPilot without a connection.",
+    "Filtering and formatting steps that run inside MailPilot without a connection, plus a run-once trigger for one-off requests.",
   connection: "none",
-  triggers: [],
+  triggers: [runOnceTrigger as unknown as TriggerDef],
   actions: [filterAction, formatAction],
 };
 

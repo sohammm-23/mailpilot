@@ -183,3 +183,22 @@ describe("format action", () => {
     );
   });
 });
+
+describe("core.run_once", () => {
+  it("is registered, has no config, and hydrates ranAt from the event", async () => {
+    const { coreIntegration, runOnceEvent, RUN_ONCE_TRIGGER_TYPE } = await import(
+      "./index"
+    );
+    const trigger = coreIntegration.triggers.find(
+      (t) => t.type === RUN_ONCE_TRIGGER_TYPE,
+    );
+    expect(trigger).toBeDefined();
+    expect(trigger!.configSchema.safeParse({}).success).toBe(true);
+    expect(trigger!.configSchema.safeParse({ extra: 1 }).success).toBe(false);
+
+    const event = runOnceEvent("user-1", "auto-1", new Date("2026-12-12T10:00:00Z"));
+    expect(event.eventId).toBe("run_once:auto-1");
+    const output = await trigger!.hydrate(event, {} as never);
+    expect(output).toEqual({ ranAt: "2026-12-12T10:00:00.000Z" });
+  });
+});

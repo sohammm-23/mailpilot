@@ -16,6 +16,12 @@ import {
 } from "@/lib/workflow/app";
 import { requireUser } from "@/lib/session";
 
+import {
+  RUN_ONCE_TRIGGER_TYPE,
+  runOnceEvent,
+} from "@/lib/integrations/core";
+import { buildRunWorkflowSingletonKey, getBoss, JOBS } from "@/lib/queue";
+
 import { errorMessage, fail, ok, zodErrorMessage } from "../_lib/result";
 import { buildWorkflowDisplay, type CompileActionData } from "./display";
 import {
@@ -97,6 +103,21 @@ export async function saveAutomationAction(
       .returning({ id: automations.id });
 
     if (!row) return fail("Could not save the automation. Please try again.");
+
+    // One-off automations ("add my dentist appointment Friday 4pm") run once,
+    // right now. eventId is derived from the automation id, so it can never
+    // fire twice.
+    if (fields.trigger_type === RUN_ONCE_TRIGGER_TYPE) {
+      const event = runOnceEvent(user.id, row.id);
+      const boss = await getBoss();
+      await boss.send(
+        JOBS.RUN_WORKFLOW,
+        { automationId: row.id, event },
+        {
+          singletonKey: buildRunWorkflowSingletonKey(row.id, event.eventId),
+        },
+      );
+    }
 
     revalidatePath("/automations");
     return ok({ id: row.id });
