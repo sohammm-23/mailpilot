@@ -21,6 +21,7 @@ const row: typeof automations.$inferSelect = {
   },
   mode: "suggest",
   enabled: true,
+  trigger_type: null,
   version: 1,
   created_at: new Date("2026-01-01T10:00:00Z"),
   updated_at: new Date("2026-01-02T10:00:00Z"),

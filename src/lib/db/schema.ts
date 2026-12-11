@@ -191,6 +191,11 @@ export const automations = pgTable(
       .notNull(),
     mode: automationModeEnum("mode").default("suggest").notNull(),
     enabled: boolean("enabled").default(false).notNull(),
+    /**
+     * v2: copy of compiled_rule.trigger.type for fast dispatch lookups.
+     * Null for v1 rules (which are implicitly "gmail.new_email").
+     */
+    trigger_type: text("trigger_type"),
     version: integer("version").default(1).notNull(),
     created_at: timestamp("created_at", { withTimezone: true })
       .defaultNow()
@@ -200,7 +205,14 @@ export const automations = pgTable(
       .$onUpdate(() => new Date())
       .notNull(),
   },
-  (table) => [index("automations_user_id_idx").on(table.user_id)],
+  (table) => [
+    index("automations_user_id_idx").on(table.user_id),
+    index("automations_trigger_idx").on(
+      table.user_id,
+      table.trigger_type,
+      table.enabled,
+    ),
+  ],
 );
 
 export const messages = pgTable(
@@ -238,7 +250,13 @@ export const actionLog = pgTable(
     automation_id: uuid("automation_id").references(() => automations.id, {
       onDelete: "set null",
     }),
-    gmail_id: text("gmail_id").notNull(),
+    /** v1: the Gmail message. v2: set only when the trigger was an email. */
+    gmail_id: text("gmail_id"),
+    /** v2: the run + step that produced this side-effect. */
+    workflow_run_id: uuid("workflow_run_id").references(() => workflowRuns.id, {
+      onDelete: "set null",
+    }),
+    step_id: text("step_id"),
     action: text("action").notNull(),
     params: jsonb("params").$type<Record<string, unknown>>().notNull().default({}),
     reason: text("reason").notNull(),
@@ -253,6 +271,69 @@ export const actionLog = pgTable(
   (table) => [
     index("action_log_user_created_idx").on(table.user_id, table.created_at),
     index("action_log_automation_id_idx").on(table.automation_id),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// v2 workflows
+// ---------------------------------------------------------------------------
+
+export const workflowRunStatusEnum = pgEnum("workflow_run_status", [
+  "running",
+  "completed",
+  "stopped",
+  "waiting_approval",
+  "failed",
+]);
+
+/**
+ * One row per (automation, trigger event). Holds step records and step outputs
+ * so an approval-paused run can resume. Trigger output (e.g. email body) is NOT
+ * stored — it is re-hydrated on resume. Expires after 30 days.
+ */
+export const workflowRuns = pgTable(
+  "workflow_runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    user_id: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    automation_id: uuid("automation_id")
+      .notNull()
+      .references(() => automations.id, { onDelete: "cascade" }),
+    automation_version: integer("automation_version").notNull(),
+    trigger_type: text("trigger_type").notNull(),
+    event_id: text("event_id").notNull(),
+    /** The TriggerEvent (small ref payload) so the run can re-hydrate. */
+    event: jsonb("event").$type<Record<string, unknown>>().notNull(),
+    mode: automationModeEnum("mode").notNull(),
+    status: workflowRunStatusEnum("status").default("running").notNull(),
+    /** Index of the next step to run (used when resuming after approval). */
+    next_step: integer("next_step").default(0).notNull(),
+    /** { [stepId]: output } for completed steps. */
+    step_outputs: jsonb("step_outputs")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    /** StepRunRecord[] */
+    steps: jsonb("steps").$type<unknown[]>().notNull().default([]),
+    error: text("error"),
+    created_at: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updated_at: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+    expires_at: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("workflow_runs_automation_event_uq").on(
+      table.automation_id,
+      table.event_id,
+    ),
+    index("workflow_runs_user_created_idx").on(table.user_id, table.created_at),
+    index("workflow_runs_status_idx").on(table.user_id, table.status),
   ],
 );
 

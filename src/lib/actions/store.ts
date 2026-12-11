@@ -84,7 +84,7 @@ function mapActionLog(row: ActionLogRow): ActionLogRecord {
     id: row.id,
     userId: row.user_id,
     automationId: row.automation_id,
-    gmailId: row.gmail_id,
+    gmailId: row.gmail_id ?? "", // v1 rows always have one; v2 non-email runs use workflow_run_id
     action: row.action as Action["type"],
     params: row.params,
     reason: row.reason,

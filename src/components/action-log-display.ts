@@ -33,7 +33,7 @@ function text(value: unknown): string {
  */
 export function emailLabel(
   params: Record<string, unknown>,
-  gmailId: string,
+  gmailId: string | null,
   fallback?: { from?: string | null; subject?: string | null },
 ): string {
   const email = record(params.email);
@@ -55,5 +55,5 @@ export function emailLabel(
 
   const threadId = email ? text(email.threadId) : "";
   if (threadId) return `Thread ${threadId}`;
-  return `Message ${gmailId}`;
+  return gmailId ? `Message ${gmailId}` : "Automation run";
 }

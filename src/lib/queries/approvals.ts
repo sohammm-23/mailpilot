@@ -12,7 +12,7 @@ import { actionLog, approvals, automations, messages } from "@/lib/db/schema";
 export type PendingApproval = {
   approvalId: string;
   actionLogId: string;
-  gmailId: string;
+  gmailId: string | null;
   action: string;
   params: Record<string, unknown>;
   reason: string;
@@ -26,7 +26,7 @@ export type PendingApproval = {
 type PendingApprovalRow = {
   approvalId: string;
   actionLogId: string;
-  gmailId: string;
+  gmailId: string | null;
   action: string;
   params: Record<string, unknown>;
   reason: string;

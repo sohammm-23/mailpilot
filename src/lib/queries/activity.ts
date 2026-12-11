@@ -10,7 +10,7 @@ export type ActionStatus = typeof actionLog.$inferSelect.status;
 
 export type ActivityEntry = {
   id: string;
-  gmailId: string;
+  gmailId: string | null;
   action: string;
   params: Record<string, unknown>;
   reason: string;
@@ -35,7 +35,7 @@ export type ActivityPage = {
 
 type ActivityRow = {
   id: string;
-  gmailId: string;
+  gmailId: string | null;
   action: string;
   params: Record<string, unknown>;
   reason: string;
