@@ -111,6 +111,41 @@ describe("runCoverage", () => {
     ]);
   });
 
+  it("checks required warning substrings", async () => {
+    const partialOk = (notDone?: string[]) => ({
+      status: "ok",
+      name: "Acme mail",
+      workflow: okWorkflow,
+      ...(notDone ? { notDone } : {}),
+    });
+    const llm = new ScriptedProvider([
+      route(["gmail"]),
+      partialOk(["Forwarding email is not supported."]),
+      route(["gmail"]),
+      partialOk(),
+    ]);
+    const outcomes = await runCoverage(
+      [
+        {
+          id: "warn-present",
+          request: "Star Amazon mail and forward it to my wife",
+          expect: { status: "ok", mustWarn: ["Skipped"] },
+        },
+        {
+          id: "warn-missing",
+          request: "Star Amazon mail and forward it to my wife",
+          expect: { status: "ok", mustWarn: ["Skipped"] },
+        },
+      ],
+      llm,
+      integrations,
+    );
+
+    expect(outcomes[0].pass).toBe(true);
+    expect(outcomes[1].pass).toBe(false);
+    expect(outcomes[1].reasons[0]).toContain("missing warning");
+  });
+
   it("ships a starter suite with realistic coverage", () => {
     expect(COVERAGE_CASES.length).toBeGreaterThanOrEqual(30);
     expect(new Set(COVERAGE_CASES.map((testCase) => testCase.id)).size).toBe(
@@ -121,5 +156,13 @@ describe("runCoverage", () => {
     expect(requests).toContain("PNR");
     expect(COVERAGE_CASES.some((testCase) => testCase.expect.status === "needs_info")).toBe(true);
     expect(COVERAGE_CASES.some((testCase) => testCase.expect.status === "unsupported")).toBe(true);
+    expect(
+      COVERAGE_CASES.some(
+        (testCase) => testCase.expect.triggerType === "core.run_once",
+      ),
+    ).toBe(true);
+    expect(
+      COVERAGE_CASES.some((testCase) => (testCase.expect.mustWarn ?? []).length > 0),
+    ).toBe(true);
   });
 });

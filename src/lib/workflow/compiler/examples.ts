@@ -277,6 +277,69 @@ export const COMPILER_EXAMPLES: CompilerExample[] = [
     },
   }),
 
+  example("Add my mom's birthday on 12 March every year", {
+    status: "ok",
+    name: "Mom's birthday",
+    workflow: {
+      version: 2,
+      trigger: { type: "core.run_once", config: {} },
+      steps: [
+        {
+          id: "s1",
+          type: "calendar.create_event",
+          input: {
+            title: "Mom's birthday",
+            start: "2027-03-12",
+            end: "2027-03-13",
+            allDay: true,
+            repeat: { frequency: "yearly" },
+          },
+        },
+      ],
+    },
+  }),
+
+  example("Every day at 8am push me today's date and any reminders", {
+    status: "ok",
+    name: "Daily date push",
+    workflow: {
+      version: 2,
+      trigger: {
+        type: "schedule.cron",
+        config: { cron: "0 8 * * *", timeZone: "Asia/Kolkata" },
+      },
+      steps: [
+        {
+          id: "s1",
+          type: "push.notify",
+          input: { title: "Today", body: "Today is {{trigger.firedAt}}" },
+        },
+      ],
+    },
+    notDone: [
+      "Reading iPhone Reminders is not supported; MailPilot can only push its own notifications.",
+    ],
+  }),
+
+  example("When I get an Amazon email, star it and forward it to my wife", {
+    status: "ok",
+    name: "Star Amazon emails",
+    workflow: {
+      version: 2,
+      trigger: { type: "gmail.new_email", config: { from: "amazon.in" } },
+      steps: [
+        {
+          id: "s1",
+          type: "gmail.star",
+          input: { gmailId: "{{trigger.gmailId}}" },
+        },
+      ],
+    },
+    notDone: [
+      "Forwarding email to your wife is not supported; MailPilot can only create drafts.",
+    ],
+  }),
+
   example("Forward invoices to my accountant", {
     status: "unsupported",
     reason:

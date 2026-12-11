@@ -19,6 +19,7 @@ import type {
 import {
   addDaysToDate,
   daysBetweenDates,
+  isValidDateOnly,
   parseDateInput,
   type ParsedDateInput,
 } from "./date";
@@ -32,6 +33,34 @@ import { listUpcomingEvents } from "./triggers";
 const DEFAULT_EVENT_MS = 30 * 60 * 1000;
 const DEFAULT_LIST_MAX = 10;
 const LIST_MAX_LIMIT = 50;
+
+/** RRULE frequencies accepted by `calendar.create_event.repeat`. */
+export const RECURRENCE_FREQUENCIES = [
+  "daily",
+  "weekly",
+  "monthly",
+  "yearly",
+] as const;
+
+export const RECURRENCE_WEEKDAYS = [
+  "MO",
+  "TU",
+  "WE",
+  "TH",
+  "FR",
+  "SA",
+  "SU",
+] as const;
+
+const RRULE_FREQUENCY: Record<
+  (typeof RECURRENCE_FREQUENCIES)[number],
+  string
+> = {
+  daily: "DAILY",
+  weekly: "WEEKLY",
+  monthly: "MONTHLY",
+  yearly: "YEARLY",
+};
 
 const eventIdField: FieldSpec = {
   name: "eventId",
@@ -182,6 +211,97 @@ function allDayDurationDays(event: calendar_v3.Schema$Event): number {
 }
 
 // ---------------------------------------------------------------------------
+// Recurrence (RRULE) helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * Repeat rule for a recurring event.
+ *
+ * Mapped to a single RFC 5545 `RRULE` (Google Calendar's `recurrence` field).
+ * `until` and `count` are mutually exclusive (RFC 5545), and `byWeekday` only
+ * makes sense for weekly rules.
+ */
+export const eventRepeatSchema = z
+  .object({
+    frequency: z
+      .enum(RECURRENCE_FREQUENCIES)
+      .describe("How often the event repeats"),
+    interval: z
+      .number()
+      .int()
+      .min(1)
+      .max(12)
+      .optional()
+      .describe("Repeat every N periods (1-12, default 1)"),
+    byWeekday: z
+      .array(z.enum(RECURRENCE_WEEKDAYS))
+      .min(1)
+      .max(7)
+      .optional()
+      .describe("Weekdays for weekly rules, e.g. [\"MO\", \"WE\"]"),
+    until: z
+      .string()
+      .refine(isValidDateOnly, "until must be a real YYYY-MM-DD date")
+      .optional()
+      .describe("Last day the event may occur (inclusive, YYYY-MM-DD)"),
+    count: z
+      .number()
+      .int()
+      .min(1)
+      .max(500)
+      .optional()
+      .describe("Stop after this many occurrences (1-500)"),
+  })
+  .superRefine((repeat, ctx) => {
+    if (repeat.until !== undefined && repeat.count !== undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["count"],
+        message: "Use either until or count, not both",
+      });
+    }
+    if (repeat.byWeekday !== undefined && repeat.frequency !== "weekly") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["byWeekday"],
+        message: "byWeekday is only allowed with a weekly frequency",
+      });
+    }
+  });
+
+export type EventRepeat = z.infer<typeof eventRepeatSchema>;
+
+/**
+ * `YYYYMMDD` for all-day events (RFC 5545 requires a DATE `UNTIL` when DTSTART
+ * is a date) and `YYYYMMDDT235959Z` for timed events (Google requires a UTC
+ * date-time, and UNTIL is inclusive so the last day's occurrence is kept).
+ */
+function untilRuleValue(until: string, allDay: boolean): string {
+  const date = until.replaceAll("-", "");
+  return allDay ? date : `${date}T235959Z`;
+}
+
+/** Render a repeat rule as the `RRULE:` line Google expects in `recurrence`. */
+export function buildRecurrenceRule(
+  repeat: EventRepeat,
+  allDay: boolean,
+): string {
+  const parts = [`FREQ=${RRULE_FREQUENCY[repeat.frequency]}`];
+  if (repeat.interval !== undefined && repeat.interval > 1) {
+    parts.push(`INTERVAL=${repeat.interval}`);
+  }
+  if (repeat.byWeekday !== undefined && repeat.byWeekday.length > 0) {
+    parts.push(`BYDAY=${repeat.byWeekday.join(",")}`);
+  }
+  if (repeat.count !== undefined) {
+    parts.push(`COUNT=${repeat.count}`);
+  } else if (repeat.until !== undefined) {
+    parts.push(`UNTIL=${untilRuleValue(repeat.until, allDay)}`);
+  }
+  return `RRULE:${parts.join(";")}`;
+}
+
+// ---------------------------------------------------------------------------
 // calendar.create_event
 // ---------------------------------------------------------------------------
 
@@ -216,6 +336,11 @@ export const createEventInputSchema = z.object({
     .max(10)
     .optional()
     .describe("Popup reminders, minutes before start, e.g. [10, 60]"),
+  repeat: eventRepeatSchema
+    .optional()
+    .describe(
+      "Repeat rule for a recurring event: { frequency, interval?, byWeekday?, until? or count? }",
+    ),
 });
 
 export type CreateEventInput = z.infer<typeof createEventInputSchema>;
@@ -255,6 +380,12 @@ export const createEventAction: ActionDef<
       type: "object",
       description: "Array of popup reminders in minutes before start, e.g. [10, 60]",
     },
+    {
+      name: "repeat",
+      type: "object",
+      description:
+        "Repeat rule: { frequency: daily|weekly|monthly|yearly, interval?: 1-12, byWeekday?: MO..SU (weekly only), until?: YYYY-MM-DD or count?: 1-500 } — use until or count, not both",
+    },
   ],
   outputFields: createEventOutputFields,
   sideEffect: true,
@@ -263,6 +394,7 @@ export const createEventAction: ActionDef<
     "add the delivery date from this email to my calendar",
     "create an all-day event on 15 December",
     "book a 30 minute call tomorrow at 4pm with a reminder 10 minutes before",
+    "create a yearly birthday event on 12 March",
   ],
   async execute(input, ctx) {
     const { calendar } = await googleServicesFrom(ctx);
@@ -315,12 +447,24 @@ export const createEventAction: ActionDef<
       };
     }
 
+    if (input.repeat) {
+      event.recurrence = [buildRecurrenceRule(input.repeat, allDay)];
+      // Google expands recurrences in one time zone, so recurring events must
+      // carry a `timeZone` on both the start and the end (required even when
+      // the wall times are already zoned).
+      if (event.start) event.start.timeZone = timeZone;
+      if (event.end) event.end.timeZone = timeZone;
+    }
+
     const created = await insertCalendarEvent(calendar, event);
+    const repeatNote = input.repeat
+      ? `, repeating ${input.repeat.frequency}`
+      : "";
     return {
       output: { eventId: created.eventId, htmlLink: created.htmlLink ?? "" },
       summary: allDay
-        ? `created all-day event "${input.title}" on ${start.date}`
-        : `created calendar event "${input.title}"`,
+        ? `created all-day event "${input.title}" on ${start.date}${repeatNote}`
+        : `created calendar event "${input.title}"${repeatNote}`,
       undoPayload: { eventId: created.eventId },
     };
   },

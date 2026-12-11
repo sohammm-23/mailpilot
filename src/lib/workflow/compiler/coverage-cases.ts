@@ -64,6 +64,16 @@ export const COVERAGE_CASES: CoverageCase[] = [
     expect: { status: "unsupported" },
   },
   {
+    id: "gmail-amazon-star-forward",
+    request: "When I get an Amazon email, star it and forward it to my wife",
+    expect: {
+      status: "ok",
+      triggerType: "gmail.new_email",
+      mustIncludeSteps: ["gmail.star"],
+      mustWarn: ["Skipped"],
+    },
+  },
+  {
     id: "gmail-delete-otp",
     request: "Delete OTP emails automatically",
     expect: { status: "unsupported" },
@@ -94,7 +104,16 @@ export const COVERAGE_CASES: CoverageCase[] = [
     request: "Create a calendar event for my mom's birthday on 12 March every year",
     expect: {
       status: "ok",
-      triggerType: "schedule.cron",
+      triggerType: "core.run_once",
+      mustIncludeSteps: ["calendar.create_event"],
+    },
+  },
+  {
+    id: "calendar-dentist-once",
+    request: "Put a dentist appointment on Friday at 4pm",
+    expect: {
+      status: "ok",
+      triggerType: "core.run_once",
       mustIncludeSteps: ["calendar.create_event"],
     },
   },
@@ -211,6 +230,7 @@ export const COVERAGE_CASES: CoverageCase[] = [
       status: "ok",
       triggerType: "schedule.cron",
       mustIncludeSteps: ["push.notify"],
+      mustWarn: ["Skipped"],
     },
   },
   {

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   createEventAction,
+  createEventInputSchema,
   deleteEventAction,
   findConflictsAction,
   listEventsAction,
@@ -144,6 +145,157 @@ describe("calendar.create_event", () => {
         contextWithCalendar(cal),
       ),
     ).rejects.toThrow(/End must be after/);
+  });
+
+  it("creates a yearly all-day recurrence with a time zone on start and end", async () => {
+    const { cal, mocks } = asCalendar({
+      eventsInsert: vi.fn(async () => ({ data: { id: "evt-bday" } })),
+    });
+
+    const result = await createEventAction.execute(
+      {
+        title: "Mom's birthday",
+        start: "2027-03-12",
+        allDay: true,
+        timeZone: "Asia/Kolkata",
+        repeat: { frequency: "yearly" },
+      },
+      contextWithCalendar(cal),
+    );
+
+    const body = mocks.eventsInsert.mock.calls[0][0].requestBody;
+    expect(body.recurrence).toEqual(["RRULE:FREQ=YEARLY"]);
+    expect(body.start).toEqual({
+      date: "2027-03-12",
+      timeZone: "Asia/Kolkata",
+    });
+    expect(body.end).toEqual({
+      date: "2027-03-13",
+      timeZone: "Asia/Kolkata",
+    });
+    expect(result.summary).toContain("repeating yearly");
+  });
+
+  it("creates a weekly recurrence with weekdays and a count", async () => {
+    const { cal, mocks } = asCalendar({
+      settingsGet: vi.fn(async () => ({
+        data: { value: "Asia/Kolkata" },
+      })),
+      eventsInsert: vi.fn(async () => ({ data: { id: "evt-standup" } })),
+    });
+
+    await createEventAction.execute(
+      {
+        title: "Standup",
+        start: "2026-12-15T09:30",
+        repeat: { frequency: "weekly", byWeekday: ["TU", "TH"], count: 8 },
+      },
+      contextWithCalendar(cal),
+    );
+
+    const body = mocks.eventsInsert.mock.calls[0][0].requestBody;
+    expect(body.recurrence).toEqual([
+      "RRULE:FREQ=WEEKLY;BYDAY=TU,TH;COUNT=8",
+    ]);
+    expect(body.start.timeZone).toBe("Asia/Kolkata");
+    expect(body.end.timeZone).toBe("Asia/Kolkata");
+  });
+
+  it("renders until as a date for all-day and a UTC date-time for timed events", async () => {
+    const { cal } = asCalendar({
+      settingsGet: vi.fn(async () => ({ data: { value: "UTC" } })),
+      eventsInsert: vi.fn(async () => ({ data: { id: "evt-until" } })),
+    });
+
+    await createEventAction.execute(
+      {
+        title: "Daily habit",
+        start: "2026-12-15",
+        timeZone: "UTC",
+        repeat: { frequency: "daily", until: "2027-01-31" },
+      },
+      contextWithCalendar(cal),
+    );
+
+    const { cal: timedCal } = asCalendar({
+      settingsGet: vi.fn(async () => ({ data: { value: "UTC" } })),
+      eventsInsert: vi.fn(async () => ({ data: { id: "evt-until-2" } })),
+    });
+    const timed = await createEventAction.execute(
+      {
+        title: "Monthly review",
+        start: "2026-12-20T10:00",
+        repeat: { frequency: "monthly", until: "2027-06-30" },
+      },
+      contextWithCalendar(timedCal),
+    );
+
+    const timedBody = (
+      timedCal.events.insert as unknown as {
+        mock: { calls: { requestBody: { recurrence: string[] } }[][] };
+      }
+    ).mock.calls[0][0].requestBody;
+    expect(timedBody.recurrence).toEqual([
+      "RRULE:FREQ=MONTHLY;UNTIL=20270630T235959Z",
+    ]);
+    expect(timed.output.eventId).toBe("evt-until-2");
+
+    const allDayBody = (
+      cal.events.insert as unknown as {
+        mock: { calls: { requestBody: { recurrence: string[] } }[][] };
+      }
+    ).mock.calls[0][0].requestBody;
+    expect(allDayBody.recurrence).toEqual([
+      "RRULE:FREQ=DAILY;UNTIL=20270131",
+    ]);
+  });
+
+  it("rejects until together with count, and byWeekday outside weekly rules", () => {
+    expect(
+      createEventInputSchema.safeParse({
+        title: "Bad",
+        start: "2026-12-15",
+        repeat: { frequency: "daily", until: "2027-01-31", count: 5 },
+      }).success,
+    ).toBe(false);
+    expect(
+      createEventInputSchema.safeParse({
+        title: "Bad",
+        start: "2026-12-15",
+        repeat: { frequency: "daily", byWeekday: ["MO"] },
+      }).success,
+    ).toBe(false);
+    expect(
+      createEventInputSchema.safeParse({
+        title: "Fine",
+        start: "2026-12-15",
+        repeat: { frequency: "weekly", byWeekday: ["MO"], until: "2027-01-31" },
+      }).success,
+    ).toBe(true);
+  });
+
+  it("accepts the documented repeat fields and their bounds", () => {
+    expect(
+      createEventInputSchema.safeParse({
+        title: "Interval clamp",
+        start: "2026-12-15",
+        repeat: { frequency: "daily", interval: 13 },
+      }).success,
+    ).toBe(false);
+    expect(
+      createEventInputSchema.safeParse({
+        title: "Count clamp",
+        start: "2026-12-15",
+        repeat: { frequency: "daily", count: 501 },
+      }).success,
+    ).toBe(false);
+    expect(
+      createEventInputSchema.safeParse({
+        title: "Invalid until",
+        start: "2026-12-15",
+        repeat: { frequency: "monthly", until: "2027-02-30" },
+      }).success,
+    ).toBe(false);
   });
 });
 

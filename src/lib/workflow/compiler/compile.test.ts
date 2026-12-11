@@ -7,6 +7,7 @@ import {
   STAGE2_PROMPT_TOKEN_BUDGET,
   buildBudgetedCompilerPrompt,
   buildCompilerSystemPrompt,
+  buildRouterSystemPrompt,
   collectWarnings,
   compileWorkflow,
   selectIntegrations,
@@ -215,6 +216,68 @@ describe("compileWorkflow", () => {
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.kind).toBe("error");
   });
+
+  it("surfaces skipped parts as Skipped warnings", async () => {
+    const llm = new ScriptedProvider([
+      route(["ios", "sheets", "push"]),
+      {
+        ...bankOutput,
+        notDone: ["Reading iPhone Reminders is not supported."],
+      },
+    ]);
+    const result = await compileWorkflow(
+      "When I get a bank SMS saying debited, log it to my Expenses sheet and read my reminders",
+      llm,
+      integrations,
+      compileOptions,
+    );
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.warnings).toContain(
+        "Skipped: Reading iPhone Reminders is not supported.",
+      );
+      expect(result.workflow).toEqual(bankWorkflow);
+    }
+  });
+
+  it("keeps a partially supported request successful when warnings also apply", async () => {
+    const llm = new ScriptedProvider([
+      route(["gmail"]),
+      {
+        status: "ok",
+        name: "Star Amazon mail",
+        workflow: {
+          version: 2,
+          trigger: { type: "gmail.new_email", config: {} },
+          steps: [
+            {
+              id: "s1",
+              type: "gmail.star",
+              input: { gmailId: "{{trigger.gmailId}}" },
+            },
+          ],
+        },
+        notDone: ["Forwarding email is not supported."],
+      },
+    ]);
+    const result = await compileWorkflow(
+      "When I get an Amazon email, star it and forward it to my wife",
+      llm,
+      integrations,
+    );
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      // The unguarded-side-effect warning and the skipped part both surface.
+      expect(result.warnings).toContain(
+        "Runs on every new email: add a filter or ai.classify so it doesn't act on all mail.",
+      );
+      expect(result.warnings).toContain(
+        "Skipped: Forwarding email is not supported.",
+      );
+    }
+  });
 });
 
 describe("two-stage routing", () => {
@@ -309,6 +372,13 @@ describe("two-stage routing", () => {
     expect(llm.calls).toHaveLength(1);
   });
 
+  it("tells the router to short-circuit only when the entire request is impossible", () => {
+    const prompt = buildRouterSystemPrompt(integrations);
+    expect(prompt).toContain("ENTIRE request");
+    expect(prompt).toContain("do NOT set status");
+    expect(prompt).toContain("even one part");
+  });
+
   it("validates against the full registry even when routing hides a type", async () => {
     const calendarOnly = {
       status: "ok",
@@ -376,6 +446,17 @@ describe("buildCompilerSystemPrompt", () => {
     expect(prompt).toContain("NEVER invent sender addresses");
     expect(prompt).toContain('"status":"unsupported"');
     expect(prompt).toContain("needs_info");
+  });
+
+  it("documents partial support and the one-off run-once trigger", () => {
+    const prompt = buildCompilerSystemPrompt(integrations, compileOptions);
+    expect(prompt).toContain("notDone");
+    expect(prompt).toContain("Partial support");
+    expect(prompt).toContain("core.run_once");
+    // The run-once few-shot example is offered because core.run_once exists.
+    expect(prompt).toContain("Add my mom's birthday on 12 March every year");
+    expect(prompt).toContain("push me today's date and any reminders");
+    expect(prompt).toContain("star it and forward it to my wife");
   });
 
   it("only offers examples whose types are all available", () => {

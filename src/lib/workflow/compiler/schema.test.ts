@@ -42,6 +42,28 @@ describe("compilerOutputSchema", () => {
     ).toBe("needs_info");
   });
 
+  it("accepts an ok output with notDone entries", () => {
+    const parsed = compilerOutputSchema.parse(
+      okOutput({ notDone: ["Forwarding email is not supported."] }),
+    );
+    expect(parsed.status).toBe("ok");
+    if (parsed.status === "ok") {
+      expect(parsed.notDone).toEqual(["Forwarding email is not supported."]);
+    }
+  });
+
+  it("rejects notDone entries that are empty or too numerous", () => {
+    expect(() =>
+      compilerOutputSchema.parse(okOutput({ notDone: [""] })),
+    ).toThrow();
+    expect(() =>
+      compilerOutputSchema.parse(
+        okOutput({ notDone: Array.from({ length: 11 }, (_, i) => `part ${i}`) }),
+      ),
+    ).toThrow();
+    expect(() => compilerOutputSchema.parse(okOutput({ notDone: [] }))).toThrow();
+  });
+
   it("rejects an unknown status", () => {
     expect(() =>
       compilerOutputSchema.parse({ status: "maybe", reason: "x" }),

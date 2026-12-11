@@ -22,6 +22,8 @@ export type CoverageExpectation = {
   triggerType?: string;
   mustIncludeSteps?: string[];
   mustNotIncludeSteps?: string[];
+  /** Substrings that must appear in at least one warning (e.g. "Skipped"). */
+  mustWarn?: string[];
 };
 
 export type CoverageCase = {
@@ -88,6 +90,13 @@ function checkOutcome(
   for (const forbidden of expected.mustNotIncludeSteps ?? []) {
     if (stepTypes.includes(forbidden)) {
       reasons.push(`must not include step ${forbidden}`);
+    }
+  }
+
+  const warnings = result.warnings.join(" ");
+  for (const expectedWarning of expected.mustWarn ?? []) {
+    if (!warnings.includes(expectedWarning)) {
+      reasons.push(`missing warning containing "${expectedWarning}"`);
     }
   }
 

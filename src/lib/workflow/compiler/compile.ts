@@ -28,6 +28,7 @@ import {
 import {
   compilerOutputSchema,
   routerOutputSchema,
+  type CompilerOkOutput,
   type CompilerOutput,
 } from "@/lib/workflow/compiler/schema";
 import {
@@ -96,10 +97,12 @@ const RULES = `Rules:
 6. When downstream steps need data from free text, add ONE ai.extract step with named fields (name/type/description) and reference {{sN.field}} later.
 7. Conditions look like {"left":"{{s1.amount}}","op":"gt","right":0}. Ops: eq, neq, gt, gte, lt, lte, contains, not_contains, starts_with, ends_with, matches_domain, exists, not_exists, is_true, is_false, in. A filter step STOPS the workflow when its conditions fail; a step's "when" only SKIPS that step.
 8. Trigger config values must satisfy the trigger's config fields (types and enums) and must be literal.
-9. Return "unsupported" ONLY when the requested ACTION itself is impossible (send email, forward, delete, post to social media, read other apps). Name the limitation from the catalog in "reason", one short sentence.
+9. Return "unsupported" ONLY when the ENTIRE request is impossible (send email, forward, delete, post to social media, read other apps). If a multi-part request has at least one buildable part, compile that part and put each impossible part in "notDone" (rule 13) instead of rejecting everything. Name the limitation from the catalog in "reason", one short sentence.
 10. Return "needs_info" only when an essential detail is missing and guessing would build the wrong workflow ("log my expenses" with no source). Ask ONE short question.
 11. Indian context is common: ₹/Rs., "debited"/"credited", UPI, PNR, IRCTC, bank SMS. Read amounts and dates robustly.
-12. Output JSON only — no markdown, no commentary.`;
+12. Output JSON only — no markdown, no commentary.
+13. Partial support: if the request has several parts and only SOME are impossible, build the workflow for the possible parts, return status "ok", and list each skipped part in "notDone" as one short sentence (e.g. "Forwarding email is not supported; only drafts can be created."). Never silently drop a requested part and never include a step for an impossible part.
+14. Trigger choice: use a real event/schedule trigger when the request describes one. For a one-off request with no natural trigger ("add my mom's birthday on 12 March every year", "put a dentist appointment on Friday 4pm"), use core.run_once with config {} when it is in the catalog — never schedule.cron whose only job is to fire once.`;
 
 /**
  * Stage-1 routing prompt: the index only (no fields), plus keyword hints.
@@ -117,7 +120,7 @@ export function buildRouterSystemPrompt(
 
 Pick ONLY the integrations needed to build the workflow. core and ai are always included, so do not list them.
 Return JSON: {"integrations":["id",...]} using ids from the index below. Return [] when no app integration applies.
-If the requested ACTION is impossible with every integration, return {"integrations":[],"status":"unsupported","reason":"one short sentence"}.
+Only return {"integrations":[],"status":"unsupported","reason":"one short sentence"} when the ENTIRE request is impossible with every integration. If even one part of a multi-part request can be built (e.g. "push me today's date and my reminders" — the date is possible), return the integrations needed for the possible parts and do NOT set status.
 
 INTEGRATION INDEX
 ${renderIndex(integrations)}${hints}`;
@@ -149,8 +152,8 @@ export function buildCompilerSystemPrompt(
 Today is ${formatToday(now, timeZone)}.
 
 Respond with exactly one of these shapes:
-{"status":"ok","name":"short 3-60 char name","workflow":{"version":2,"trigger":{"type":"<catalog trigger>","config":{}},"steps":[{"id":"s1","type":"<catalog action>","input":{...},"when":[Condition]}]}}
-{"status":"unsupported","reason":"short reason naming the impossible action"}
+{"status":"ok","name":"short 3-60 char name","workflow":{"version":2,"trigger":{"type":"<catalog trigger>","config":{}},"steps":[{"id":"s1","type":"<catalog action>","input":{...},"when":[Condition]}]},"notDone":["short explanation of an impossible part, only when some parts were skipped"]}
+{"status":"unsupported","reason":"short reason naming the impossible action — only when the ENTIRE request is impossible"}
 {"status":"needs_info","question":"one short question"}
 
 ${renderCatalog(integrations)}
@@ -346,6 +349,11 @@ export function collectWarnings(
   return warnings;
 }
 
+/** Turn the compiler's skipped parts into user-facing warnings. */
+export function collectNotDoneWarnings(output: CompilerOkOutput): string[] {
+  return (output.notDone ?? []).map((item) => `Skipped: ${item}`);
+}
+
 /** Compile plain English into a validated v2 workflow. */
 export async function compileWorkflow(
   text: string,
@@ -423,7 +431,10 @@ export async function compileWorkflow(
       ok: true,
       name: output.name,
       workflow: output.workflow,
-      warnings: collectWarnings(output.workflow, integrations),
+      warnings: [
+        ...collectWarnings(output.workflow, integrations),
+        ...collectNotDoneWarnings(output),
+      ],
     };
   } catch (error) {
     return errorResult(error);

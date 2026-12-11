@@ -2,8 +2,8 @@
  * Zod schema for the compiler LLM's JSON output.
  *
  * The model returns exactly one of:
- *   { status: "ok", name, workflow }        a workflow that is then validated
- *   { status: "unsupported", reason }      the requested action is impossible
+ *   { status: "ok", name, workflow, notDone? }  a workflow that is then validated
+ *   { status: "unsupported", reason }      the ENTIRE request is impossible
  *   { status: "needs_info", question }     an essential detail is missing
  */
 import { z } from "zod";
@@ -76,6 +76,16 @@ export const compilerOkSchema = z.strictObject({
   status: z.literal("ok"),
   name: z.string().trim().min(3).max(60),
   workflow: workflowSchema,
+  /**
+   * Parts of a multi-part request that were deliberately skipped because they
+   * are impossible. The compiler still returns the buildable workflow and each
+   * entry is surfaced to the user as a "Skipped: …" warning.
+   */
+  notDone: z
+    .array(z.string().trim().min(1).max(300))
+    .min(1)
+    .max(10)
+    .optional(),
 });
 
 export const compilerUnsupportedSchema = z.strictObject({

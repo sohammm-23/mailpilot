@@ -74,7 +74,17 @@ const core: Integration = {
   title: "Built-ins",
   description: "Control flow helpers that work without any connection.",
   connection: "none",
-  triggers: [],
+  triggers: [
+    trigger({
+      type: "core.run_once",
+      title: "Run once",
+      description: "Runs a single time right after saving; for one-off requests.",
+      configSchema: z.object({}),
+      outputFields: [
+        { name: "ranAt", type: "datetime", description: "when it ran" },
+      ],
+    }),
+  ],
   actions: [
     action({
       type: "filter",
@@ -344,6 +354,15 @@ const calendar: Integration = {
         allDay: z.boolean(),
         description: z.string().optional(),
         location: z.string().optional(),
+        repeat: z
+          .object({
+            frequency: z.enum(["daily", "weekly", "monthly", "yearly"]),
+            interval: z.number().optional(),
+            byWeekday: z.array(z.string()).optional(),
+            until: z.string().optional(),
+            count: z.number().optional(),
+          })
+          .optional(),
       }),
       inputFields: [
         { name: "title", type: "string", description: "event title", required: true },
@@ -360,6 +379,12 @@ const calendar: Integration = {
           name: "location",
           type: "string",
           description: "event location",
+          required: false,
+        },
+        {
+          name: "repeat",
+          type: "object",
+          description: "repeat rule: frequency, interval, byWeekday, until or count",
           required: false,
         },
       ],
