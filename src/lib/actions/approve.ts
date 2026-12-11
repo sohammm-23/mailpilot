@@ -1,4 +1,6 @@
-import type { gmail_v1 } from "googleapis";
+import type { calendar_v3, gmail_v1 } from "googleapis";
+
+import type { LLMProvider } from "@/lib/llm/types";
 
 import { getExecutor } from "./registry";
 import { readEmailSnapshot, readStoredAction } from "./runner";
@@ -25,6 +27,14 @@ export const REJECTED_ERROR = "rejected";
 export type ApprovalDeps = {
   store: ActionStore;
   gmail: gmail_v1.Gmail;
+  calendar?: calendar_v3.Calendar;
+  llm?: LLMProvider;
+  /**
+   * Lazily resolve the user's provider. Only called for actions that need it
+   * (calendar extraction), so approving a plain Gmail action never requires an
+   * LLM configuration.
+   */
+  resolveLlm?: () => Promise<LLMProvider>;
   now?: () => Date;
 };
 
@@ -71,11 +81,17 @@ export async function approveAction(
 
   try {
     const executor = getExecutor(action.type);
+    const llm =
+      action.type === "create_calendar_event"
+        ? (deps.llm ?? (await deps.resolveLlm?.()))
+        : deps.llm;
     const outcome = await executor.execute(action, {
       userId,
       email: readEmailSnapshot(log),
       gmail: deps.gmail,
       automationId: log.automationId,
+      calendar: deps.calendar,
+      llm,
     });
 
     await deps.store.updateActionLog(log.id, {

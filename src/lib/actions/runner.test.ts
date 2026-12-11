@@ -221,7 +221,7 @@ describe("runActions in auto mode", () => {
     const { gmail } = createMockGmail();
 
     const results = await runActions(
-      params({ actions: [{ type: "create_calendar_event" }] }),
+      params({ actions: [{ type: "telegram_notify", template: "summary" }] }),
       { store, gmail },
     );
 

@@ -1,7 +1,11 @@
 import { config } from "dotenv";
 import type { Job } from "pg-boss";
 
-import { JOBS, getBoss } from "../lib/queue";
+import {
+  JOBS,
+  PROCESS_MESSAGE_QUEUE_OPTIONS,
+  getBoss,
+} from "../lib/queue";
 import { registerProcessMessageJob } from "./jobs/process-message";
 import { registerSyncMailboxJob } from "./jobs/sync-mailbox";
 import { POLL_ALL_JOB, registerPoller } from "./poller";
@@ -31,8 +35,16 @@ async function main(): Promise<void> {
 
   const queueNames = [...Object.values(JOBS), POLL_ALL_JOB];
   for (const name of queueNames) {
-    // createQueue is idempotent; keep policies at defaults for now.
-    await boss.createQueue(name);
+    if (name === JOBS.PROCESS_MESSAGE) {
+      // Retry transient failures (LLM rate limits, API hiccups) with backoff.
+      await boss.createQueue(name, PROCESS_MESSAGE_QUEUE_OPTIONS);
+      // createQueue does not alter an existing queue; update it so deployments
+      // that already created the queue pick up these retry settings too.
+      await boss.updateQueue(name, PROCESS_MESSAGE_QUEUE_OPTIONS);
+    } else {
+      // createQueue is idempotent; other queues keep their default policies.
+      await boss.createQueue(name);
+    }
   }
 
   await registerSyncMailboxJob(boss);

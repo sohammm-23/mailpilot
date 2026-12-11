@@ -7,8 +7,8 @@ import {
   starExecutor,
   unstarExecutor,
 } from "./gmail-actions";
+import { createCalendarEventExecutor } from "./calendar-action";
 import {
-  createCalendarEventExecutor,
   followupReminderExecutor,
   telegramNotifyExecutor,
 } from "./pending-actions";

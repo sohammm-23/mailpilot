@@ -1,8 +1,9 @@
-import type { gmail_v1 } from "googleapis";
+import type { calendar_v3, gmail_v1 } from "googleapis";
 
 import type { EmailFacts } from "@/lib/email/types";
 import type { actionLog, approvals } from "@/lib/db/schema";
 import type { Action } from "@/lib/engine/rule-schema";
+import type { LLMProvider } from "@/lib/llm/types";
 
 /**
  * Shared contracts for the action layer (see docs/PLAN.md, milestones M2/M3).
@@ -18,6 +19,10 @@ export type ActionContext = {
   email: EmailFacts;
   gmail: gmail_v1.Gmail;
   automationId: string | null;
+  /** Present when the caller can build one (calendar actions). */
+  calendar?: calendar_v3.Calendar;
+  /** Present when the caller can build the user's provider (LLM-assisted actions). */
+  llm?: LLMProvider;
 };
 
 export type ActionResult = {
@@ -30,7 +35,11 @@ export interface ActionExecutor<A extends Action = Action> {
   execute(action: A, ctx: ActionContext): Promise<ActionResult>;
   undo?(
     undoPayload: Record<string, unknown>,
-    ctx: { userId: string; gmail: gmail_v1.Gmail },
+    ctx: {
+      userId: string;
+      gmail: gmail_v1.Gmail;
+      calendar?: calendar_v3.Calendar;
+    },
   ): Promise<void>;
 }
 

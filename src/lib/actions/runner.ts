@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
 
-import type { gmail_v1 } from "googleapis";
+import type { calendar_v3, gmail_v1 } from "googleapis";
 
 import { actionSchema, type Action } from "@/lib/engine/rule-schema";
 import type { EmailFacts } from "@/lib/email/types";
+import type { LLMProvider } from "@/lib/llm/types";
 
 import { getExecutor } from "./registry";
 import { sanitizeError } from "./sanitize";
@@ -41,6 +42,8 @@ export type RunActionsParams = {
 export type RunActionsDeps = {
   store: ActionStore;
   gmail: gmail_v1.Gmail;
+  calendar?: calendar_v3.Calendar;
+  llm?: LLMProvider;
 };
 
 export type ActionRunOutcome =
@@ -237,6 +240,8 @@ export async function runActions(
         email,
         gmail: deps.gmail,
         automationId,
+        calendar: deps.calendar,
+        llm: deps.llm,
       });
 
       await deps.store.updateActionLog(log.id, {

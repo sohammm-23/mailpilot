@@ -49,6 +49,7 @@ export async function undoAction(
   await executor.undo(log.undoPayload ?? {}, {
     userId,
     gmail: deps.gmail,
+    calendar: deps.calendar,
   });
   await deps.store.updateActionLog(log.id, { status: "undone" });
 

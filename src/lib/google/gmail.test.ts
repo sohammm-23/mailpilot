@@ -210,12 +210,14 @@ describe("listRecentMessageIds", () => {
       maxResults: 3,
       pageToken: undefined,
       includeSpamTrash: false,
+      labelIds: ["INBOX"],
     });
     expect(messagesList).toHaveBeenNthCalledWith(2, {
       userId: "me",
       maxResults: 1,
       pageToken: "page-2",
       includeSpamTrash: false,
+      labelIds: ["INBOX"],
     });
   });
 

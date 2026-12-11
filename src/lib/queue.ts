@@ -1,4 +1,4 @@
-import { PgBoss } from "pg-boss";
+import { PgBoss, type QueueOptions } from "pg-boss";
 
 import { getEnv } from "@/lib/env";
 
@@ -13,6 +13,17 @@ export const JOBS = {
 } as const;
 
 export type JobName = (typeof JOBS)[keyof typeof JOBS];
+
+/**
+ * `process-message` retries transient failures (LLM rate limits, Gmail/API
+ * hiccups) five times with exponential backoff starting at 60s. Confirmed
+ * against `pg-boss` 12 `QueueOptions` (dist/types.d.ts).
+ */
+export const PROCESS_MESSAGE_QUEUE_OPTIONS = {
+  retryLimit: 5,
+  retryDelay: 60,
+  retryBackoff: true,
+} satisfies QueueOptions;
 
 const globalForBoss = globalThis as typeof globalThis & {
   __mailpilotBoss?: Promise<PgBoss>;

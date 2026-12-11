@@ -1,5 +1,5 @@
 import { desc, eq } from "drizzle-orm";
-import type { gmail_v1 } from "googleapis";
+import type { calendar_v3, gmail_v1 } from "googleapis";
 
 import type { Database } from "@/lib/db";
 import { actionLog, approvals } from "@/lib/db/schema";
@@ -69,10 +69,11 @@ export interface ActionStore {
   ): Promise<void>;
 }
 
-/** Dependencies shared by every operation that touches Gmail. */
+/** Dependencies shared by every operation that touches Gmail/Calendar. */
 export type ActionDeps = {
   store: ActionStore;
   gmail: gmail_v1.Gmail;
+  calendar?: calendar_v3.Calendar;
 };
 
 type ActionLogRow = typeof actionLog.$inferSelect;

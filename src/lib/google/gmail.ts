@@ -121,6 +121,8 @@ export async function listRecentMessageIds(
       maxResults: Math.min(limit - ids.length, PAGE_SIZE),
       pageToken,
       includeSpamTrash: false,
+      // Dry runs / initial views should only consider received mail.
+      labelIds: ["INBOX"],
     });
 
     for (const message of res.data.messages ?? []) {

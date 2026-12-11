@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  createCalendarEventExecutor,
   followupReminderExecutor,
   telegramNotifyExecutor,
 } from "./pending-actions";
@@ -17,16 +16,13 @@ describe("pending action executors", () => {
     automationId: null,
   };
 
-  it("create_calendar_event reports that it is coming soon", () => {
-    expect(() =>
-      createCalendarEventExecutor.execute({ type: "create_calendar_event" }, ctx),
-    ).toThrow(ActionNotAvailableError);
-    expect(() =>
-      createCalendarEventExecutor.execute({ type: "create_calendar_event" }, ctx),
-    ).toThrow(/coming soon/);
-  });
-
   it("telegram_notify reports that it is coming soon", () => {
+    expect(() =>
+      telegramNotifyExecutor.execute(
+        { type: "telegram_notify", template: "summary" },
+        ctx,
+      ),
+    ).toThrow(ActionNotAvailableError);
     expect(() =>
       telegramNotifyExecutor.execute(
         { type: "telegram_notify", template: "summary" },
@@ -45,7 +41,6 @@ describe("pending action executors", () => {
   });
 
   it("has no undo implementation yet", () => {
-    expect(createCalendarEventExecutor.undo).toBeUndefined();
     expect(telegramNotifyExecutor.undo).toBeUndefined();
     expect(followupReminderExecutor.undo).toBeUndefined();
   });

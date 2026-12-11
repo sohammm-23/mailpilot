@@ -14,7 +14,13 @@ export const SUPPORTED_ACTIONS_MESSAGE =
   "create a calendar event, send a Telegram notification, and set a follow-up reminder.";
 
 export type CompileResult =
-  | { ok: true; rule: CompiledRule; description: string; warnings: string[] }
+  | {
+      ok: true;
+      name: string;
+      rule: CompiledRule;
+      description: string;
+      warnings: string[];
+    }
   | { ok: false; error: string };
 
 const compilerOkSchema = z.strictObject({
@@ -347,6 +353,7 @@ export async function compileAutomation(
 
     return {
       ok: true,
+      name: output.name,
       rule: output.rule,
       description: describeRule(output.rule),
       warnings: collectWarnings(output.rule),

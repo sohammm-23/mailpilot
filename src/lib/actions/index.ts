@@ -7,6 +7,7 @@ export * from "./types";
 export * from "./store";
 export * from "./sanitize";
 export * from "./gmail-actions";
+export * from "./calendar-action";
 export * from "./pending-actions";
 export * from "./registry";
 export * from "./runner";
