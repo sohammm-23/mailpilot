@@ -29,6 +29,9 @@ export const GOOGLE_SCOPES = [
   "https://www.googleapis.com/auth/calendar.freebusy",
   // Needed by getPrimaryTimeZone() (calendar.settings.get "timezone").
   "https://www.googleapis.com/auth/calendar.settings.readonly",
+  // Sheets + Drive integrations: ONLY files mailpilot creates or the user
+  // explicitly opens with it — never the rest of the user's Drive.
+  "https://www.googleapis.com/auth/drive.file",
 ] as const;
 
 function googleCredentials(): { clientId: string; clientSecret: string } | null {

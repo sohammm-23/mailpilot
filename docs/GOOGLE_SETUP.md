@@ -10,6 +10,8 @@ This needs your own Google account, so you do it once by hand. Everything stays 
 Open each link and click **Enable**:
 - Gmail API: https://console.cloud.google.com/apis/library/gmail.googleapis.com
 - Google Calendar API: https://console.cloud.google.com/apis/library/calendar-json.googleapis.com
+- Google Sheets API: https://console.cloud.google.com/apis/library/sheets.googleapis.com
+- Google Drive API: https://console.cloud.google.com/apis/library/drive.googleapis.com
 - (later, M6) Cloud Pub/Sub API: https://console.cloud.google.com/apis/library/pubsub.googleapis.com
 
 ## 3. OAuth consent screen (Google Auth Platform)
@@ -25,6 +27,7 @@ Open each link and click **Enable**:
    - `https://www.googleapis.com/auth/calendar.events`
    - `https://www.googleapis.com/auth/calendar.freebusy`
    - `https://www.googleapis.com/auth/calendar.settings.readonly`
+   - `https://www.googleapis.com/auth/drive.file` (Sheets/Drive — only files mailpilot creates)
    → **Save**.
 
 ## 4. OAuth client
