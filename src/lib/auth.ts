@@ -27,6 +27,8 @@ export const GOOGLE_SCOPES = [
   "https://www.googleapis.com/auth/gmail.modify",
   "https://www.googleapis.com/auth/calendar.events",
   "https://www.googleapis.com/auth/calendar.freebusy",
+  // Needed by getPrimaryTimeZone() (calendar.settings.get "timezone").
+  "https://www.googleapis.com/auth/calendar.settings.readonly",
 ] as const;
 
 function googleCredentials(): { clientId: string; clientSecret: string } | null {

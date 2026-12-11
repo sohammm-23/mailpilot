@@ -24,6 +24,7 @@ Open each link and click **Enable**:
    - `https://www.googleapis.com/auth/gmail.modify`
    - `https://www.googleapis.com/auth/calendar.events`
    - `https://www.googleapis.com/auth/calendar.freebusy`
+   - `https://www.googleapis.com/auth/calendar.settings.readonly`
    → **Save**.
 
 ## 4. OAuth client
@@ -41,8 +42,8 @@ GOOGLE_CLIENT_SECRET=...
 ```
 
 ## 6. Free AI keys (default model pool)
-- Gemini: https://aistudio.google.com/apikey → **Create API key** → `GEMINI_API_KEY=...`
-- Groq (fallback): https://console.groq.com/keys → **Create API Key** → `GROQ_API_KEY=...`
+- Gemini: https://aistudio.google.com/apikey → **Create API key** → `GEMINI_API_KEY=...
+- Groq (fallback): https://console.groq.com/keys → **Create API Key** → `GROQ_API_KEY=...
 
 ## Known limits of testing mode
 - Only the test users you added can sign in (max 100).
