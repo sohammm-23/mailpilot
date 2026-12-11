@@ -6,6 +6,7 @@ import {
   getProfileHistoryId,
   listHistoryAdded,
 } from "@/lib/google/gmail";
+import type { TriggerEvent } from "@/lib/workflow/types";
 
 /** Persisted metadata retention, per the project security rules. */
 export const MESSAGE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -48,8 +49,9 @@ export type SyncMailboxDeps = {
     state: { historyId: string; syncedAt: Date },
   ): Promise<void>;
   upsertMessage(message: PersistedMessage): Promise<void>;
-  enqueueProcessMessage(
-    data: { userId: string; gmailId: string },
+  /** Queue one `gmail.new_email` event for dispatch. */
+  enqueueEvent(
+    event: TriggerEvent,
     options: { singletonKey: string },
   ): Promise<void>;
   now?(): Date;
@@ -100,7 +102,8 @@ function buildPersistedMessage(
  * - First sync (no stored history id): record the current history id and
  *   deliberately skip the existing backlog — we never act on old mail.
  * - Later syncs: fetch messages added since the stored history id, persist
- *   metadata only, and enqueue `process-message` per message.
+ *   metadata only, and enqueue one `gmail.new_email` trigger event per message
+ *   (dispatch fans out to search/attachment triggers).
  * - If Gmail reports the history id is too old (404), reset to the current
  *   history id and skip the backlog again.
  */
@@ -166,10 +169,16 @@ export async function syncMailbox(
 
     const message = buildPersistedMessage(userId, messageId, facts, now);
     await deps.upsertMessage(message);
-    await deps.enqueueProcessMessage(
-      { userId, gmailId: message.gmailId },
-      { singletonKey: `${userId}:${message.gmailId}` },
-    );
+    const event: TriggerEvent = {
+      userId,
+      triggerType: "gmail.new_email",
+      eventId: message.gmailId,
+      ref: { gmailId: message.gmailId },
+      occurredAt: message.receivedAt.toISOString(),
+    };
+    await deps.enqueueEvent(event, {
+      singletonKey: `${userId}:${message.gmailId}`,
+    });
     processed += 1;
   }
 

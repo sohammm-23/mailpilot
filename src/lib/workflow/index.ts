@@ -11,3 +11,8 @@ export * from "./registry";
 export * from "./store";
 export * from "./runner";
 export * from "./undo";
+export * from "./context";
+export * from "./preconditions";
+export * from "./describe";
+export * from "./migrate-v1";
+export * from "./app";

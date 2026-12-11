@@ -4,9 +4,13 @@ import type { Job } from "pg-boss";
 import {
   JOBS,
   PROCESS_MESSAGE_QUEUE_OPTIONS,
+  RUN_WORKFLOW_QUEUE_OPTIONS,
   getBoss,
 } from "../lib/queue";
+import { registerDispatchEventJob } from "./jobs/dispatch-event";
 import { registerProcessMessageJob } from "./jobs/process-message";
+import { registerRunWorkflowJob } from "./jobs/run-workflow";
+import { registerScannerJob } from "./jobs/scanners";
 import { registerSyncMailboxJob } from "./jobs/sync-mailbox";
 import { POLL_ALL_JOB, registerPoller } from "./poller";
 
@@ -35,12 +39,16 @@ async function main(): Promise<void> {
 
   const queueNames = [...Object.values(JOBS), POLL_ALL_JOB];
   for (const name of queueNames) {
-    if (name === JOBS.PROCESS_MESSAGE) {
+    if (name === JOBS.PROCESS_MESSAGE || name === JOBS.RUN_WORKFLOW) {
       // Retry transient failures (LLM rate limits, API hiccups) with backoff.
-      await boss.createQueue(name, PROCESS_MESSAGE_QUEUE_OPTIONS);
+      const options =
+        name === JOBS.RUN_WORKFLOW
+          ? RUN_WORKFLOW_QUEUE_OPTIONS
+          : PROCESS_MESSAGE_QUEUE_OPTIONS;
+      await boss.createQueue(name, options);
       // createQueue does not alter an existing queue; update it so deployments
       // that already created the queue pick up these retry settings too.
-      await boss.updateQueue(name, PROCESS_MESSAGE_QUEUE_OPTIONS);
+      await boss.updateQueue(name, options);
     } else {
       // createQueue is idempotent; other queues keep their default policies.
       await boss.createQueue(name);
@@ -49,6 +57,9 @@ async function main(): Promise<void> {
 
   await registerSyncMailboxJob(boss);
   await registerProcessMessageJob(boss);
+  await registerDispatchEventJob(boss);
+  await registerRunWorkflowJob(boss);
+  await registerScannerJob(boss);
   await registerPoller(boss);
 
   for (const name of PLACEHOLDER_JOBS) {
@@ -63,7 +74,7 @@ async function main(): Promise<void> {
     `[worker] started; listening for jobs: ${queueNames.join(", ")}`,
   );
   console.log(
-    `[worker] active handlers: ${JOBS.SYNC_MAILBOX}, ${JOBS.PROCESS_MESSAGE}, ${POLL_ALL_JOB}; placeholders: ${PLACEHOLDER_JOBS.join(", ")}`,
+    `[worker] active handlers: ${JOBS.SYNC_MAILBOX}, ${JOBS.PROCESS_MESSAGE} (forwarding), ${JOBS.DISPATCH_EVENT}, ${JOBS.RUN_WORKFLOW}, ${JOBS.SCAN_EVENTS}, ${POLL_ALL_JOB}; placeholders: ${PLACEHOLDER_JOBS.join(", ")}`,
   );
 
   let shuttingDown = false;

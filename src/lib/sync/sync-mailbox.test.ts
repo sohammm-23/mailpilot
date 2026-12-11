@@ -8,6 +8,7 @@ import {
   type SyncMailboxDeps,
   syncMailbox,
 } from "@/lib/sync/sync-mailbox";
+import type { TriggerEvent } from "@/lib/workflow/types";
 
 const NOW = new Date("2026-02-01T12:00:00.000Z");
 const USER_ID = "user-1";
@@ -114,7 +115,7 @@ type Harness = {
   deps: SyncMailboxDeps;
   upserts: PersistedMessage[];
   enqueues: Array<{
-    data: { userId: string; gmailId: string };
+    data: TriggerEvent;
     options: { singletonKey: string };
   }>;
   saved: Array<{ userId: string; historyId: string; syncedAt: Date }>;
@@ -139,7 +140,7 @@ function harness(
     upsertMessage: vi.fn(async (message) => {
       upserts.push(message);
     }),
-    enqueueProcessMessage: vi.fn(async (data, options) => {
+    enqueueEvent: vi.fn(async (data, options) => {
       enqueues.push({ data, options });
     }),
     now: () => NOW,
@@ -217,7 +218,13 @@ describe("syncMailbox", () => {
 
     expect(enqueues).toEqual([
       {
-        data: { userId: USER_ID, gmailId: "m1" },
+        data: {
+          userId: USER_ID,
+          triggerType: "gmail.new_email",
+          eventId: "m1",
+          ref: { gmailId: "m1" },
+          occurredAt: new Date(Date.UTC(2026, 0, 31)).toISOString(),
+        },
         options: { singletonKey: `${USER_ID}:m1` },
       },
     ]);

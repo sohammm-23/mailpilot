@@ -102,8 +102,8 @@ export async function runSyncMailboxJob(
     getHistoryId: getStoredHistoryId,
     saveSyncState,
     upsertMessage,
-    enqueueProcessMessage: async (data, options) => {
-      await boss.send(JOBS.PROCESS_MESSAGE, data, {
+    enqueueEvent: async (event, options) => {
+      await boss.send(JOBS.DISPATCH_EVENT, event, {
         singletonKey: options.singletonKey,
       });
     },

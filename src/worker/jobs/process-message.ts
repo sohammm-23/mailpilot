@@ -26,6 +26,7 @@ import {
   type UserServices,
 } from "../../lib/pipeline/services";
 import { JOBS } from "../../lib/queue";
+import { gmailNewEmailEvent } from "./dispatch-event";
 
 export const processMessageJobData = z.object({
   userId: z.string().min(1),
@@ -238,12 +239,39 @@ export async function runProcessMessageJob(
   await processMessage(parsed.data.userId, parsed.data.gmailId, deps);
 }
 
+/**
+ * Register the legacy `process-message` worker.
+ *
+ * New syncs emit `dispatch-event` directly. Jobs already sitting in the queue
+ * (from before this change) are forwarded to `dispatch-event` so they are not
+ * lost. The old `processMessage` implementation is kept for its tests and for
+ * any code that still calls it directly.
+ */
 export async function registerProcessMessageJob(boss: PgBoss): Promise<void> {
   await boss.work<unknown>(JOBS.PROCESS_MESSAGE, async (jobs: Job<unknown>[]) => {
     for (const job of jobs) {
-      await runProcessMessageJob(job);
+      const parsed = processMessageJobData.safeParse(job.data);
+      if (!parsed.success) {
+        console.warn("[process-message] ignoring invalid job data", {
+          error: z.prettifyError(parsed.error),
+        });
+        continue;
+      }
+
+      const event = gmailNewEmailEvent(
+        parsed.data.userId,
+        parsed.data.gmailId,
+      );
+      await boss.send(JOBS.DISPATCH_EVENT, event, {
+        singletonKey: `${parsed.data.userId}:${parsed.data.gmailId}`,
+      });
+      console.log(
+        `[process-message] forwarded ${parsed.data.gmailId} to ${JOBS.DISPATCH_EVENT}`,
+      );
     }
   });
 
-  console.log(`[worker] registered ${JOBS.PROCESS_MESSAGE}`);
+  console.log(
+    `[worker] registered ${JOBS.PROCESS_MESSAGE} (forwards to ${JOBS.DISPATCH_EVENT})`,
+  );
 }

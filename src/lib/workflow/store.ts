@@ -220,6 +220,28 @@ function mapApproval(row: ApprovalRow): WorkflowApprovalRecord {
   };
 }
 
+/**
+ * A store that refuses every call. Dry runs never persist (`WorkflowRunner`
+ * skips the store entirely when `dryRun` is true), so passing this makes that
+ * promise explicit and catches accidental writes in tests.
+ */
+export function createInactiveWorkflowStore(): WorkflowStore {
+  const unavailable = (): never => {
+    throw new Error("Workflow store is not available during a dry run");
+  };
+  return {
+    createRunIfNew: unavailable,
+    getRun: unavailable,
+    updateRun: unavailable,
+    insertActionLogIfNew: unavailable,
+    getActionLog: unavailable,
+    updateActionLog: unavailable,
+    insertApproval: unavailable,
+    getApprovalForActionLog: unavailable,
+    updateApproval: unavailable,
+  };
+}
+
 /** Drizzle-backed `WorkflowStore` for the worker. */
 export function createDrizzleWorkflowStore(db: Database): WorkflowStore {
   return {

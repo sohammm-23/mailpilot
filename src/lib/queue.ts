@@ -10,6 +10,11 @@ export const JOBS = {
   DAILY_BRIEFING: "daily-briefing",
   CHECK_FOLLOWUPS: "check-followups",
   CLEANUP: "cleanup",
+  /** Event source → per-automation `run-workflow` jobs. */
+  DISPATCH_EVENT: "dispatch-event",
+  RUN_WORKFLOW: "run-workflow",
+  /** Periodic Gmail/Calendar scanners. */
+  SCAN_EVENTS: "scan-events",
 } as const;
 
 export type JobName = (typeof JOBS)[keyof typeof JOBS];
@@ -24,6 +29,21 @@ export const PROCESS_MESSAGE_QUEUE_OPTIONS = {
   retryDelay: 60,
   retryBackoff: true,
 } satisfies QueueOptions;
+
+/** A workflow run can hit the same transient failures, so it retries the same way. */
+export const RUN_WORKFLOW_QUEUE_OPTIONS = {
+  retryLimit: 5,
+  retryDelay: 60,
+  retryBackoff: true,
+} satisfies QueueOptions;
+
+/** One workflow run per (automation, event); retries reuse the same singleton key. */
+export function buildRunWorkflowSingletonKey(
+  automationId: string,
+  eventId: string,
+): string {
+  return `${automationId}:${eventId}`;
+}
 
 const globalForBoss = globalThis as typeof globalThis & {
   __mailpilotBoss?: Promise<PgBoss>;
