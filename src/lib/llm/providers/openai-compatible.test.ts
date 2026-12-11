@@ -20,7 +20,7 @@ function successBody(content: string) {
     id: "chatcmpl-123",
     object: "chat.completion",
     created: 1710000000,
-    model: "llama-3.1-8b-instant",
+    model: "openai/gpt-oss-20b",
     choices: [
       {
         index: 0,
@@ -48,7 +48,7 @@ function createProvider(overrides: Partial<{ apiKey: string }> = {}) {
     id: "groq",
     baseURL: "https://api.groq.com/openai/v1/",
     apiKey: overrides.apiKey ?? API_KEY,
-    model: "llama-3.1-8b-instant",
+    model: "openai/gpt-oss-20b",
     extraHeaders: { "x-title": "mailpilot" },
   });
 }
@@ -82,7 +82,7 @@ describe("OpenAICompatibleProvider", () => {
 
     expect(init.method).toBe("POST");
     const body = JSON.parse(init.body as string);
-    expect(body.model).toBe("llama-3.1-8b-instant");
+    expect(body.model).toBe("openai/gpt-oss-20b");
     expect(body.temperature).toBe(0);
     expect(body.response_format).toEqual({ type: "json_object" });
     expect(body.messages).toEqual([

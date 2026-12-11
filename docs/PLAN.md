@@ -40,7 +40,7 @@ src/
 
 ## LLM strategy
 - Default = free tiers, routed: **Gemini Flash-Lite** (Google AI Studio key) → on 429/5xx fall back
-  to **Groq** (`llama-3.1-8b-instant`). Keys come from server env (shared free pool).
+  to **Groq** (`openai/gpt-oss-20b`). Keys come from server env (shared free pool).
 - Bring-your-own: user can save their own key (Gemini, OpenAI, Anthropic, Groq, OpenRouter) or an
   Ollama base URL; stored encrypted in `llm_settings`. If present, it is used instead of the pool.
 - All providers implement one interface (see `src/lib/llm/types.ts`): `generateJSON<T>(zodSchema,

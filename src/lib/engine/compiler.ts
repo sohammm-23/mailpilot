@@ -57,10 +57,10 @@ const COMPILER_EXAMPLES = [
         trigger: { type: "new_email" },
         conditions: {
           all: [
-            { type: "from_contains", value: "recruit" },
             {
               type: "semantic",
-              question: "Is this email about a job interview invitation?",
+              question:
+                "Is this email from a recruiter or employer about a job interview?",
             },
           ],
         },
@@ -268,6 +268,7 @@ Conditions (matching is case-insensitive):
 Rules for conditions:
 - Every condition in "all" must match. If "any" is present and non-empty, at least one of those must also match. Use "any" only for OR logic.
 - Prefer deterministic conditions whenever the user names a concrete sender, domain, address, subject word, label, or attachment requirement. Use "semantic" only for meaning-based conditions (topic, intent, urgency, ...).
+- A deterministic condition needs a LITERAL value the user actually wrote (an email address, a domain like "acme.com", a specific person or company name, a quoted word). NEVER invent a literal from a category: "recruiters", "my bank", "my professor", "newsletters", "colleagues", "clients" are categories — real senders rarely contain that word in their address (a recruiter writes from jane@google.com). Express categories as ONE semantic question, e.g. "Is this email from a recruiter about a job interview?". Do not add a from_contains/subject_contains guess alongside it.
 - A semantic question must be a yes/no question about ONE email, 5-200 characters, ending in "?".
 - "all" is required and may be [] only when the automation truly applies to every new email. Omit "any" unless it is needed.
 

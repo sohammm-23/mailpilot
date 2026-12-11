@@ -71,7 +71,7 @@ const PROVIDER_META: Record<Provider, ProviderMeta> = {
     baseUrlPlaceholder: "",
   },
   groq: {
-    modelPlaceholder: "llama-3.1-8b-instant",
+    modelPlaceholder: "openai/gpt-oss-20b",
     keyPlaceholder: "Groq API key",
     needsKey: true,
     needsBaseUrl: false,

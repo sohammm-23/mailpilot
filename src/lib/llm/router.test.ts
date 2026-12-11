@@ -2,9 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { getEnv } from "@/lib/env";
-import { createRouter, getDefaultProvider, getProviderForUser } from "@/lib/llm/router";
+import {
+  createRouter,
+  getDefaultProvider,
+  getProviderForUser,
+  parseRetryAfterMs,
+} from "@/lib/llm/router";
 import { GeminiProvider } from "@/lib/llm/providers/gemini";
-import { OpenAICompatibleProvider } from "@/lib/llm/providers/openai-compatible";
 import {
   LLMProviderError,
   LLMRateLimitError,
@@ -165,7 +169,9 @@ describe("getDefaultProvider", () => {
     );
 
     const provider = getDefaultProvider();
-    expect(provider.id).toBe("router(gemini > groq)");
+    expect(provider.id).toBe(
+      "router(gemini > groq > groq:qwen/qwen3.8-27b)",
+    );
   });
 
   it("uses Gemini alone when only GEMINI_API_KEY is set", () => {
@@ -180,8 +186,8 @@ describe("getDefaultProvider", () => {
     mocks.getEnv.mockReturnValue(makeEnv({ GROQ_API_KEY: "groq-key" }));
 
     const provider = getDefaultProvider();
-    expect(provider).toBeInstanceOf(OpenAICompatibleProvider);
-    expect(provider.id).toBe("groq");
+    // Two Groq models: limits are per model, so the second adds capacity.
+    expect(provider.id).toBe("router(groq > groq:qwen/qwen3.8-27b)");
   });
 
   it("throws a clear error when no keys are set", () => {
@@ -215,8 +221,7 @@ describe("getProviderForUser", () => {
     mocks.getEnv.mockReturnValue(makeEnv({ GROQ_API_KEY: "groq-key" }));
 
     const provider = await getProviderForUser("user_1");
-    expect(provider).toBeInstanceOf(OpenAICompatibleProvider);
-    expect(provider.id).toBe("groq");
+    expect(provider.id).toBe("router(groq > groq:qwen/qwen3.8-27b)");
   });
 
   it("builds the user's OpenAI provider with the decrypted key", async () => {
@@ -358,5 +363,60 @@ describe("getProviderForUser", () => {
 
     const provider = await getProviderForUser("user_1");
     expect(provider.id).toBe("anthropic");
+  });
+});
+
+
+describe("parseRetryAfterMs", () => {
+  it("parses seconds and milliseconds hints", () => {
+    expect(parseRetryAfterMs("Please try again in 3.75s. Need more")).toBe(3750);
+    expect(parseRetryAfterMs("retry in 250ms")).toBe(250);
+    expect(parseRetryAfterMs("quota exceeded")).toBeNull();
+  });
+});
+
+describe("createRouter inline retry", () => {
+  it("waits once and retries when every provider is briefly rate limited", async () => {
+    vi.useFakeTimers();
+    try {
+      let calls = 0;
+      const flaky: LLMProvider = {
+        id: "flaky",
+        async generateJSON<T>(): Promise<T> {
+          calls++;
+          if (calls === 1) {
+            throw new LLMRateLimitError("[groq] HTTP 429: try again in 1.5s");
+          }
+          return { ok: true } as T;
+        },
+      };
+      const promise = createRouter([flaky]).generateJSON({
+        schema: z.object({ ok: z.boolean() }),
+        messages: [{ role: "user", content: "hi" }],
+      });
+      await vi.advanceTimersByTimeAsync(2_000);
+      await expect(promise).resolves.toEqual({ ok: true });
+      expect(calls).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not wait for long retry hints", async () => {
+    let calls = 0;
+    const slow: LLMProvider = {
+      id: "slow",
+      async generateJSON<T>(): Promise<T> {
+        calls++;
+        throw new LLMRateLimitError("[groq] HTTP 429: try again in 45s");
+      },
+    };
+    await expect(
+      createRouter([slow]).generateJSON({
+        schema: z.object({ ok: z.boolean() }),
+        messages: [{ role: "user", content: "hi" }],
+      }),
+    ).rejects.toBeInstanceOf(LLMRateLimitError);
+    expect(calls).toBe(1);
   });
 });
