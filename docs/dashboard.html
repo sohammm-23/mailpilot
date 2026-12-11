@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>mailpilot · Progress</title>
+<style>
+  :root {
+    --bg: #0b0d12;
+    --panel: #12151c;
+    --panel-2: #181c25;
+    --border: #232836;
+    --text: #e6e8ee;
+    --muted: #8b93a7;
+    --done: #22c55e;
+    --progress: #f59e0b;
+    --todo: #64748b;
+    --blocked: #ef4444;
+    --accent: #7c8cff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: ui-sans-serif, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 32px 20px 64px; }
+  header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 28px; letter-spacing: -0.02em; }
+  h1 span { color: var(--accent); }
+  .sub { color: var(--muted); font-size: 14px; margin-top: 4px; }
+  .updated { color: var(--muted); font-size: 13px; }
+
+  .overall { margin: 24px 0 28px; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; }
+  .overall-top { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 10px; }
+  .overall-top b { font-size: 22px; }
+  .bar { height: 10px; background: var(--panel-2); border-radius: 99px; overflow: hidden; }
+  .bar > div { height: 100%; background: linear-gradient(90deg, var(--accent), var(--done)); border-radius: 99px; transition: width .6s; }
+  .stats { display: flex; gap: 18px; margin-top: 12px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 32px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
+  .card h2 { margin: 0 0 12px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+  .card.current { border-color: color-mix(in srgb, var(--progress) 50%, var(--border)); }
+  .current-name { font-size: 20px; font-weight: 600; margin-bottom: 4px; }
+  .current-goal { color: var(--muted); font-size: 14px; margin-bottom: 12px; }
+  .card ul { list-style: none; margin: 0; padding: 0; }
+  .card li { padding: 7px 0; border-bottom: 1px dashed var(--border); font-size: 14px; display: flex; gap: 8px; align-items: flex-start; }
+  .card li:last-child { border-bottom: none; }
+  .card li small { color: var(--muted); display: block; }
+  .empty { color: var(--muted); font-size: 14px; font-style: italic; }
+
+  h3.section { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 14px; }
+  .timeline { display: flex; flex-direction: column; gap: 12px; }
+  .ms { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+  .ms-head { display: flex; align-items: center; gap: 14px; padding: 14px 18px; cursor: pointer; user-select: none; }
+  .ms-head:hover { background: var(--panel-2); }
+  .ms-id { font-family: ui-monospace, Menlo, monospace; font-size: 13px; padding: 3px 8px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--border); }
+  .ms-title { flex: 1; }
+  .ms-title b { display: block; font-size: 15px; }
+  .ms-title small { color: var(--muted); font-size: 13px; }
+  .ms-mini { width: 120px; }
+  .ms-mini .bar { height: 6px; }
+  .ms-count { font-size: 12px; color: var(--muted); text-align: right; margin-top: 4px; }
+  .chev { color: var(--muted); transition: transform .2s; }
+  .ms.open .chev { transform: rotate(90deg); }
+  .ms-body { display: none; padding: 4px 18px 16px 18px; border-top: 1px solid var(--border); }
+  .ms.open .ms-body { display: block; }
+  .done-when { font-size: 13px; color: var(--muted); margin: 10px 0 8px; }
+  .done-when b { color: var(--text); font-weight: 500; }
+  .task { display: flex; gap: 10px; padding: 6px 0; font-size: 14px; align-items: flex-start; }
+  .task.done .t-text { color: var(--muted); text-decoration: line-through; }
+
+  .pill { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; white-space: nowrap; text-transform: uppercase; letter-spacing: .04em; }
+  .pill.done { background: color-mix(in srgb, var(--done) 18%, transparent); color: var(--done); }
+  .pill.in_progress { background: color-mix(in srgb, var(--progress) 18%, transparent); color: var(--progress); }
+  .pill.todo { background: color-mix(in srgb, var(--todo) 22%, transparent); color: #a5b0c4; }
+  .pill.blocked { background: color-mix(in srgb, var(--blocked) 18%, transparent); color: var(--blocked); }
+
+  .icon { width: 18px; height: 18px; border-radius: 50%; flex-shrink: 0; margin-top: 2px; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #0b0d12; }
+  .icon.done { background: var(--done); }
+  .icon.in_progress { background: var(--progress); }
+  .icon.todo { border: 2px solid var(--todo); }
+  .icon.blocked { background: var(--blocked); }
+
+  .lower { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 32px; }
+  @media (max-width: 860px) { .lower { grid-template-columns: 1fr; } }
+  footer { margin-top: 40px; color: var(--muted); font-size: 12px; text-align: center; }
+  code { font-family: ui-monospace, Menlo, monospace; font-size: 12px; background: var(--panel-2); padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>mail<span>pilot</span> · progress</h1>
+      <div class="sub" id="tagline"></div>
+    </div>
+    <div class="updated" id="updated"></div>
+  </header>
+
+  <section class="overall">
+    <div class="overall-top">
+      <div>Overall progress</div>
+      <div><b id="overall-pct">0%</b></div>
+    </div>
+    <div class="bar"><div id="overall-bar" style="width:0%"></div></div>
+    <div class="stats" id="stats"></div>
+  </section>
+
+  <section class="grid">
+    <div class="card current">
+      <h2><span class="dot" style="background:var(--progress)"></span>Current milestone</h2>
+      <div id="current"></div>
+    </div>
+    <div class="card">
+      <h2><span class="dot" style="background:var(--progress)"></span>Ongoing work</h2>
+      <ul id="ongoing"></ul>
+    </div>
+    <div class="card">
+      <h2><span class="dot" style="background:var(--todo)"></span>Up next</h2>
+      <ul id="upnext"></ul>
+    </div>
+  </section>
+
+  <h3 class="section">Milestones</h3>
+  <div class="timeline" id="timeline"></div>
+
+  <section class="lower">
+    <div class="card">
+      <h2><span class="dot" style="background:var(--blocked)"></span>Open decisions / blockers</h2>
+      <ul id="decisions"></ul>
+    </div>
+    <div class="card">
+      <h2><span class="dot" style="background:var(--accent)"></span>Later (post-MVP)</h2>
+      <ul id="later"></ul>
+    </div>
+  </section>
+
+  <footer>Edit the <code>PROJECT</code> object at the bottom of this file to update progress. Statuses: <code>done</code> · <code>in_progress</code> · <code>todo</code> · <code>blocked</code></footer>
+</div>
+
+<script>
+/* ============================================================
+   PROJECT DATA — update statuses here as work progresses.
+   status: "done" | "in_progress" | "todo" | "blocked"
+   ============================================================ */
+const PROJECT = {
+  name: "mailpilot",
+  tagline: "Free, AI-powered email automations written in plain English",
+  lastUpdated: "2026-12-11",
+
+  milestones: [
+    {
+      id: "P",
+      title: "Planning & architecture",
+      goal: "Decide what to build and how",
+      doneWhen: "Architecture, data model and milestones are written down",
+      tasks: [
+        { text: "Research existing tools (Lindy, Inbox Zero, Zapier, n8n)", status: "done" },
+        { text: "Define feature set and differentiators", status: "done" },
+        { text: "Architecture, tech stack and data model", status: "done" },
+        { text: "Security model (prompt injection, token encryption)", status: "done" },
+        { text: "Milestone plan", status: "done" },
+      ],
+    },
+    {
+      id: "M0",
+      title: "Setup",
+      goal: "Project skeleton, Google Cloud and sign-in",
+      doneWhen: "You can sign in with Google",
+      tasks: [
+        { text: "Answer open decisions (Telegram, scope)", status: "done" },
+        { text: "Create Google Cloud project + enable Gmail & Calendar APIs (you — see docs/GOOGLE_SETUP.md)", status: "todo" },
+        { text: "OAuth consent screen in testing mode + add test users (you)", status: "todo" },
+        { text: "Scaffold Next.js + Tailwind + shadcn/ui", status: "in_progress" },
+        { text: "Postgres + Drizzle schema + first migration", status: "in_progress" },
+        { text: "Google sign-in with offline access (refresh token)", status: "todo" },
+        { text: "Encrypt refresh tokens at rest (AES-GCM)", status: "todo" },
+      ],
+    },
+    {
+      id: "M1",
+      title: "Gmail sync",
+      goal: "Pull new mail into the system",
+      doneWhen: "New emails show up in the DB (polling)",
+      tasks: [
+        { text: "Worker process + pg-boss job queue", status: "todo" },
+        { text: "Initial sync: store historyId bookmark", status: "todo" },
+        { text: "Incremental sync via history.list (60s polling in dev)", status: "todo" },
+        { text: "Save message metadata + snippet (no full bodies)", status: "todo" },
+      ],
+    },
+    {
+      id: "M2",
+      title: "Compiler + engine",
+      goal: "English → rule → action",
+      doneWhen: "An English rule stars the right email",
+      tasks: [
+        { text: "LLM router: free default (Gemini Flash-Lite → Groq fallback on 429)", status: "todo" },
+        { text: "Bring-your-own: API keys (Gemini, OpenAI, Anthropic, Groq, OpenRouter) + Ollama", status: "todo" },
+        { text: "Per-user usage meter + shared free-pool limits", status: "todo" },
+        { text: "Rule schema in Zod (trigger / conditions / actions)", status: "todo" },
+        { text: "English → rule compiler with validation + retry", status: "todo" },
+        { text: "Evaluator: deterministic first, batched semantic questions", status: "todo" },
+        { text: "Classification cache by message ID", status: "todo" },
+        { text: "Actions: star, label, archive, mark read", status: "todo" },
+        { text: "Automations UI: type English, see rule in plain words", status: "todo" },
+      ],
+    },
+    {
+      id: "M3",
+      title: "Dry run, log & undo",
+      goal: "Make it trustworthy",
+      doneWhen: "You can test on old email and undo actions",
+      tasks: [
+        { text: "Dry-run against last 100 emails + results table", status: "todo" },
+        { text: "action_log with reason + undo payload", status: "todo" },
+        { text: "Idempotency keys (message + automation + action)", status: "todo" },
+        { text: "Activity timeline UI with one-click undo", status: "todo" },
+        { text: "Trust modes: suggest / approve / auto", status: "todo" },
+      ],
+    },
+    {
+      id: "M4",
+      title: "Calendar action",
+      goal: "Meetings from email land in your calendar",
+      doneWhen: "A meeting email becomes a calendar event, with a conflict check",
+      tasks: [
+        { text: "Extract event details (title, time, timezone, link)", status: "todo" },
+        { text: "Free/busy conflict check", status: "todo" },
+        { text: "Create event + undo (delete event)", status: "todo" },
+      ],
+    },
+    {
+      id: "M5",
+      title: "Telegram, approvals & briefing",
+      goal: "Reach you outside the app",
+      doneWhen: "Notifications arrive and ✅/❌ approval works",
+      tasks: [
+        { text: "Telegram bot + account linking via /start code", status: "todo" },
+        { text: "telegram_notify action", status: "todo" },
+        { text: "Approve/reject buttons for approve-mode actions", status: "todo" },
+        { text: "Daily briefing job at user's chosen time", status: "todo" },
+        { text: "Follow-up reminders (check every 15 min)", status: "todo" },
+      ],
+    },
+    {
+      id: "M6",
+      title: "Push, deploy & polish",
+      goal: "Runs 24/7 when hosted",
+      doneWhen: "Deployed, receiving Gmail pushes in real time",
+      tasks: [
+        { text: "Pub/Sub topic + push webhook /api/webhooks/gmail", status: "todo" },
+        { text: "Daily watch renewal job", status: "todo" },
+        { text: "Cleanup job (30-day retention)", status: "todo" },
+        { text: "Deploy web (Vercel) + worker (Railway/Render/VPS)", status: "todo" },
+        { text: "Onboarding flow + starter templates", status: "todo" },
+      ],
+    },
+  ],
+
+  decisions: [
+    { text: "Project name — deferred, 'mailpilot' is a placeholder", status: "todo" },
+    { text: "Default LLM — free tier (Gemini Flash-Lite + Groq fallback), users can bring their own", status: "done" },
+    { text: "Check data-use terms of free tiers (Gemini free may train on prompts)", status: "todo" },
+    { text: "Apply for 'Sign in with ChatGPT' plan usage (OpenAI interest form)", status: "todo" },
+    { text: "Telegram as notification/approval channel — yes (assumed)", status: "done" },
+    { text: "Scope — you + friends via Google testing mode (≤100 users)", status: "done" },
+  ],
+
+  later: [
+    "Reply drafts in your voice",
+    "Auto-suggested automations from your behaviour",
+    "Chat with your inbox",
+    "UPI / bank alert → expense tracking",
+    "Shared template library",
+    "MCP server for Claude / ChatGPT",
+    "Outlook support",
+    "'Sign in with ChatGPT' — use your ChatGPT plan (needs OpenAI approval)",
+    "Google verification + CASA for public launch",
+  ],
+};
+
+/* ============================================================
+   Rendering — no need to edit below this line.
+   ============================================================ */
+const LABEL = { done: "Done", in_progress: "In progress", todo: "To do", blocked: "Blocked" };
+const ICON = { done: "✓", in_progress: "•", todo: "", blocked: "!" };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function msStatus(ms) {
+  const s = ms.tasks.map(t => t.status);
+  if (s.every(x => x === "done")) return "done";
+  if (s.some(x => x === "in_progress" || x === "done")) return "in_progress";
+  if (s.some(x => x === "blocked")) return "blocked";
+  return "todo";
+}
+const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+
+function render() {
+  const P = PROJECT;
+  document.getElementById("tagline").textContent = P.tagline;
+  document.getElementById("updated").textContent = "Last updated: " + P.lastUpdated;
+  document.title = P.name + " · Progress";
+
+  const all = P.milestones.flatMap(m => m.tasks);
+  const count = st => all.filter(t => t.status === st).length;
+  const p = pct(count("done"), all.length);
+  document.getElementById("overall-pct").textContent = p + "%";
+  document.getElementById("overall-bar").style.width = p + "%";
+  document.getElementById("stats").innerHTML =
+    ["done", "in_progress", "todo", "blocked"].map(st =>
+      `<span><span class="dot" style="background:var(--${st === "in_progress" ? "progress" : st})"></span>${count(st)} ${LABEL[st].toLowerCase()}</span>`
+    ).join("") +
+    `<span>· ${P.milestones.filter(m => msStatus(m) === "done").length}/${P.milestones.length} milestones complete</span>`;
+
+  // Current milestone = first not done
+  const current = P.milestones.find(m => msStatus(m) !== "done");
+  const curEl = document.getElementById("current");
+  if (current) {
+    const d = current.tasks.filter(t => t.status === "done").length;
+    curEl.innerHTML = `
+      <div class="current-name">${esc(current.id)} · ${esc(current.title)}</div>
+      <div class="current-goal">${esc(current.goal)}</div>
+      <div class="bar"><div style="width:${pct(d, current.tasks.length)}%"></div></div>
+      <div class="ms-count" style="text-align:left;margin-top:8px">${d}/${current.tasks.length} tasks · Done when: ${esc(current.doneWhen)}</div>`;
+  } else {
+    curEl.innerHTML = `<div class="current-name">🎉 All milestones complete</div>`;
+  }
+
+  // Ongoing = all in_progress tasks
+  const ongoing = P.milestones.flatMap(m => m.tasks.filter(t => t.status === "in_progress").map(t => ({ ...t, ms: m.id })));
+  document.getElementById("ongoing").innerHTML = ongoing.length
+    ? ongoing.map(t => `<li><span class="icon in_progress">•</span><div>${esc(t.text)}<small>${esc(t.ms)}</small></div></li>`).join("")
+    : `<li class="empty">Nothing in progress</li>`;
+
+  // Up next = next 5 todo tasks in order
+  const next = P.milestones.flatMap(m => m.tasks.filter(t => t.status === "todo").map(t => ({ ...t, ms: m.id }))).slice(0, 5);
+  document.getElementById("upnext").innerHTML = next.length
+    ? next.map(t => `<li><span class="icon todo"></span><div>${esc(t.text)}<small>${esc(t.ms)}</small></div></li>`).join("")
+    : `<li class="empty">Nothing left 🎉</li>`;
+
+  // Timeline
+  document.getElementById("timeline").innerHTML = P.milestones.map(m => {
+    const st = msStatus(m);
+    const d = m.tasks.filter(t => t.status === "done").length;
+    const open = m === current ? " open" : "";
+    return `
+      <div class="ms${open}">
+        <div class="ms-head" onclick="this.parentElement.classList.toggle('open')">
+          <span class="ms-id">${esc(m.id)}</span>
+          <div class="ms-title"><b>${esc(m.title)}</b><small>${esc(m.goal)}</small></div>
+          <span class="pill ${st}">${LABEL[st]}</span>
+          <div class="ms-mini">
+            <div class="bar"><div style="width:${pct(d, m.tasks.length)}%"></div></div>
+            <div class="ms-count">${d}/${m.tasks.length}</div>
+          </div>
+          <span class="chev">▶</span>
+        </div>
+        <div class="ms-body">
+          <div class="done-when">Done when: <b>${esc(m.doneWhen)}</b></div>
+          ${m.tasks.map(t => `
+            <div class="task ${t.status}">
+              <span class="icon ${t.status}">${ICON[t.status]}</span>
+              <span class="t-text" style="flex:1">${esc(t.text)}</span>
+              <span class="pill ${t.status}">${LABEL[t.status]}</span>
+            </div>`).join("")}
+        </div>
+      </div>`;
+  }).join("");
+
+  document.getElementById("decisions").innerHTML = P.decisions.map(d =>
+    `<li><span class="icon ${d.status}">${ICON[d.status]}</span><div>${esc(d.text)}</div></li>`).join("");
+  document.getElementById("later").innerHTML = P.later.map(l =>
+    `<li><span class="icon todo"></span><div>${esc(l)}</div></li>`).join("");
+}
+render();
+</script>
+</body>
+</html>
