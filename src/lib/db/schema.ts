@@ -8,6 +8,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -173,7 +174,7 @@ export const googleAccounts = pgTable(
       .defaultNow()
       .notNull(),
   },
-  (table) => [index("google_accounts_user_id_idx").on(table.user_id)],
+  (table) => [uniqueIndex("google_accounts_user_id_uq").on(table.user_id)],
 );
 
 export const automations = pgTable(
