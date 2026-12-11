@@ -149,3 +149,62 @@ export async function deleteEvent(
     throw error;
   }
 }
+
+// ---------------------------------------------------------------------------
+// v2 integration helpers. Appended for src/lib/integrations/calendar/**; the
+// helpers above keep their behaviour for the v1 engine.
+// ---------------------------------------------------------------------------
+
+/** True for a 404/410 API response (event deleted or otherwise gone). */
+export function isNotFoundStatus(error: unknown): boolean {
+  const status = httpStatus(error);
+  return status === 404 || status === 410;
+}
+
+/** Fetch one event by id. Throws on 404; callers may check `isNotFoundStatus`. */
+export async function getCalendarEvent(
+  cal: calendar_v3.Calendar,
+  eventId: string,
+  calendarId: string = PRIMARY_CALENDAR_ID,
+): Promise<calendar_v3.Schema$Event> {
+  const res = await cal.events.get({ calendarId, eventId });
+  return res.data;
+}
+
+/**
+ * Patch an event. `sendUpdates` is always "none": mailpilot never emails
+ * guests, so edits made by workflows never notify anyone.
+ */
+export async function patchCalendarEvent(
+  cal: calendar_v3.Calendar,
+  eventId: string,
+  patch: calendar_v3.Schema$Event,
+  calendarId: string = PRIMARY_CALENDAR_ID,
+): Promise<calendar_v3.Schema$Event> {
+  const res = await cal.events.patch({
+    calendarId,
+    eventId,
+    sendUpdates: "none",
+    requestBody: patch,
+  });
+  return res.data;
+}
+
+/** Insert an event verbatim (used to re-create a deleted event on undo). */
+export async function insertCalendarEvent(
+  cal: calendar_v3.Calendar,
+  event: calendar_v3.Schema$Event,
+  calendarId: string = PRIMARY_CALENDAR_ID,
+): Promise<CreatedCalendarEvent> {
+  const res = await cal.events.insert({
+    calendarId,
+    sendUpdates: "none",
+    requestBody: event,
+  });
+
+  const eventId = res.data.id;
+  if (!eventId) {
+    throw new Error("Calendar event insert response did not include an id");
+  }
+  return { eventId, htmlLink: res.data.htmlLink ?? undefined };
+}

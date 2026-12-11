@@ -7,8 +7,10 @@ import {
   archive,
   ensureLabelByName,
   getMessage,
+  getMessageResource,
   getProfileHistoryId,
   listHistoryAdded,
+  listMessageAttachments,
   listRecentMessageIds,
   markRead,
   modifyLabels,
@@ -395,5 +397,89 @@ describe("addLabelByName", () => {
     await expect(ensureLabelByName(gmail, "Recruiters")).rejects.toThrow(
       /Failed to create/,
     );
+  });
+});
+
+describe("v2 integration helpers", () => {
+  it("getMessageResource forwards the requested format and metadata headers", async () => {
+    const messagesGet = vi.fn(async () => ({
+      data: { id: "m1", labelIds: ["INBOX"] },
+    }));
+    const { gmail } = asGmail({ messagesGet });
+
+    const message = await getMessageResource(gmail, "m1", "metadata", [
+      "From",
+      "Subject",
+    ]);
+
+    expect(message).toEqual({ id: "m1", labelIds: ["INBOX"] });
+    expect(messagesGet).toHaveBeenCalledWith({
+      userId: "me",
+      id: "m1",
+      format: "metadata",
+      metadataHeaders: ["From", "Subject"],
+    });
+  });
+
+  it("listMessageAttachments walks nested parts and ignores non-attachments", () => {
+    const attachments = listMessageAttachments({
+      payload: {
+        mimeType: "multipart/mixed",
+        body: { size: 0 },
+        parts: [
+          {
+            mimeType: "text/plain",
+            body: { data: "aGk" },
+          },
+          {
+            filename: "invoice.pdf",
+            mimeType: "application/pdf",
+            partId: "1",
+            body: { size: 123, attachmentId: "att_1" },
+          },
+          {
+            mimeType: "multipart/related",
+            parts: [
+              {
+                filename: "photo.png",
+                mimeType: "image/png",
+                partId: "2.1",
+                body: { attachmentId: "att_2" },
+              },
+              { filename: "   ", mimeType: "text/plain" },
+              { filename: "notes.txt", mimeType: "text/plain", body: {} },
+            ],
+          },
+        ],
+      },
+    });
+
+    expect(attachments).toEqual([
+      {
+        filename: "invoice.pdf",
+        mimeType: "application/pdf",
+        size: 123,
+        attachmentId: "att_1",
+        partId: "1",
+      },
+      {
+        filename: "photo.png",
+        mimeType: "image/png",
+        size: 0,
+        attachmentId: "att_2",
+        partId: "2.1",
+      },
+      {
+        filename: "notes.txt",
+        mimeType: "text/plain",
+        size: 0,
+        attachmentId: null,
+        partId: null,
+      },
+    ]);
+  });
+
+  it("listMessageAttachments returns nothing for a message without parts", () => {
+    expect(listMessageAttachments({ id: "m1" })).toEqual([]);
   });
 });

@@ -5,7 +5,11 @@ import {
   createEvent,
   deleteEvent,
   findConflicts,
+  getCalendarEvent,
   getPrimaryTimeZone,
+  insertCalendarEvent,
+  isNotFoundStatus,
+  patchCalendarEvent,
 } from "@/lib/google/calendar";
 
 type Mock = ReturnType<typeof vi.fn>;
@@ -16,6 +20,8 @@ type CalendarMocks = {
   freebusyQuery: Mock;
   eventsInsert: Mock;
   eventsDelete: Mock;
+  eventsGet: Mock;
+  eventsPatch: Mock;
 };
 
 function asCalendar(overrides: Partial<CalendarMocks> = {}): {
@@ -28,13 +34,20 @@ function asCalendar(overrides: Partial<CalendarMocks> = {}): {
     freebusyQuery: overrides.freebusyQuery ?? vi.fn(),
     eventsInsert: overrides.eventsInsert ?? vi.fn(),
     eventsDelete: overrides.eventsDelete ?? vi.fn(),
+    eventsGet: overrides.eventsGet ?? vi.fn(),
+    eventsPatch: overrides.eventsPatch ?? vi.fn(),
   };
 
   const cal = {
     settings: { get: mocks.settingsGet },
     calendarList: { get: mocks.calendarListGet },
     freebusy: { query: mocks.freebusyQuery },
-    events: { insert: mocks.eventsInsert, delete: mocks.eventsDelete },
+    events: {
+      insert: mocks.eventsInsert,
+      delete: mocks.eventsDelete,
+      get: mocks.eventsGet,
+      patch: mocks.eventsPatch,
+    },
   } as unknown as calendar_v3.Calendar;
 
   return { cal, mocks };
@@ -284,5 +297,75 @@ describe("deleteEvent", () => {
     });
 
     await expect(deleteEvent(cal, "evt_1")).rejects.toBe(boom);
+  });
+});
+
+describe("v2 integration helpers", () => {
+  it("isNotFoundStatus recognises 404 and 410 in any error shape", () => {
+    expect(isNotFoundStatus({ code: 404 })).toBe(true);
+    expect(isNotFoundStatus({ status: 410 })).toBe(true);
+    expect(isNotFoundStatus({ response: { status: 404 } })).toBe(true);
+    expect(isNotFoundStatus({ code: 500 })).toBe(false);
+    expect(isNotFoundStatus(new Error("boom"))).toBe(false);
+    expect(isNotFoundStatus(null)).toBe(false);
+  });
+
+  it("getCalendarEvent fetches from the requested calendar", async () => {
+    const eventsGet = vi.fn(async () => ({ data: { id: "evt_1" } }));
+    const { cal } = asCalendar({ eventsGet });
+
+    await expect(
+      getCalendarEvent(cal, "evt_1", "team@example.com"),
+    ).resolves.toEqual({ id: "evt_1" });
+    expect(eventsGet).toHaveBeenCalledWith({
+      calendarId: "team@example.com",
+      eventId: "evt_1",
+    });
+  });
+
+  it("patchCalendarEvent never notifies guests", async () => {
+    const eventsPatch = vi.fn(async () => ({ data: { id: "evt_1" } }));
+    const { cal } = asCalendar({ eventsPatch });
+
+    await patchCalendarEvent(cal, "evt_1", { summary: "New" });
+
+    expect(eventsPatch).toHaveBeenCalledWith({
+      calendarId: "primary",
+      eventId: "evt_1",
+      sendUpdates: "none",
+      requestBody: { summary: "New" },
+    });
+  });
+
+  it("insertCalendarEvent inserts verbatim without notifications", async () => {
+    const eventsInsert = vi.fn(async () => ({
+      data: { id: "evt_2", htmlLink: "https://calendar.example/evt_2" },
+    }));
+    const { cal } = asCalendar({ eventsInsert });
+    const body = {
+      summary: "Restored",
+      start: { dateTime: "2026-12-15T14:00:00Z" },
+      end: { dateTime: "2026-12-15T15:00:00Z" },
+    };
+
+    await expect(insertCalendarEvent(cal, body)).resolves.toEqual({
+      eventId: "evt_2",
+      htmlLink: "https://calendar.example/evt_2",
+    });
+    expect(eventsInsert).toHaveBeenCalledWith({
+      calendarId: "primary",
+      sendUpdates: "none",
+      requestBody: body,
+    });
+  });
+
+  it("insertCalendarEvent throws when Google returns no id", async () => {
+    const { cal } = asCalendar({
+      eventsInsert: vi.fn(async () => ({ data: {} })),
+    });
+
+    await expect(insertCalendarEvent(cal, {})).rejects.toThrow(
+      /did not include an id/,
+    );
   });
 });

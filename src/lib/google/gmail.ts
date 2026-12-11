@@ -234,3 +234,61 @@ export async function addLabelByName(
   await modifyLabels(gmail, id, { add: [labelId] });
   return labelId;
 }
+
+// ---------------------------------------------------------------------------
+// v2 integration helpers. Appended for src/lib/integrations/gmail/**; the
+// existing helpers above keep their behaviour for the v1 engine.
+// ---------------------------------------------------------------------------
+
+/**
+ * Fetch the raw Gmail message resource (headers, parts, label ids) instead of
+ * the reduced `EmailFacts` shape. `metadata` skips bodies, which is enough for
+ * label actions and keeps responses small.
+ */
+export async function getMessageResource(
+  gmail: gmail_v1.Gmail,
+  id: string,
+  format: "full" | "metadata" | "raw" = "full",
+  metadataHeaders?: string[],
+): Promise<gmail_v1.Schema$Message> {
+  const res = await gmail.users.messages.get({
+    userId: USER_ID,
+    id,
+    format,
+    metadataHeaders,
+  });
+  return res.data;
+}
+
+/** Attachment metadata from a (full-format) Gmail message. */
+export type GmailAttachmentInfo = {
+  filename: string;
+  mimeType: string;
+  size: number;
+  attachmentId: string | null;
+  partId: string | null;
+};
+
+/** Walk every part and list the ones that carry a filename (attachments). */
+export function listMessageAttachments(
+  message: gmail_v1.Schema$Message,
+): GmailAttachmentInfo[] {
+  const attachments: GmailAttachmentInfo[] = [];
+
+  const walk = (part: gmail_v1.Schema$MessagePart | undefined): void => {
+    if (!part) return;
+    if (part.filename && part.filename.trim()) {
+      attachments.push({
+        filename: part.filename,
+        mimeType: part.mimeType ?? "",
+        size: part.body?.size ?? 0,
+        attachmentId: part.body?.attachmentId ?? null,
+        partId: part.partId ?? null,
+      });
+    }
+    for (const child of part.parts ?? []) walk(child);
+  };
+
+  walk(message.payload);
+  return attachments;
+}
