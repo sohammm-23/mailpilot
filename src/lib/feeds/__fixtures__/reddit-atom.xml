@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <category term="india" label="r/india"/>
+  <updated>2026-12-10T12:30:00+00:00</updated>
+  <icon>https://www.redditstatic.com/icon.png</icon>
+  <id>/r/india/.rss</id>
+  <link rel="self" href="https://www.reddit.com/r/india/.rss" type="application/atom+xml"/>
+  <title>r/india</title>
+  <entry>
+    <author>
+      <name>/u/quiet_observer</name>
+      <uri>https://www.reddit.com/user/quiet_observer</uri>
+    </author>
+    <category term="AskIndia" label="r/india"/>
+    <content type="html">&lt;table&gt;&lt;tr&gt;&lt;td&gt;&lt;a href="https://example.in/post"&gt;&lt;img src="https://preview.redd.it/x.jpg" /&gt;&lt;/a&gt;&lt;/td&gt;&lt;td&gt;A photo of a quiet lake near Nainital &amp;amp; some chai.&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;</content>
+    <id>t3_1abc234</id>
+    <link href="https://www.reddit.com/r/india/comments/1abc234/a_quiet_lake_near_nainital/"/>
+    <updated>2026-12-10T12:20:00+00:00</updated>
+    <published>2026-12-10T12:20:00+00:00</published>
+    <title>A quiet lake near Nainital &amp; some chai</title>
+  </entry>
+  <entry>
+    <author>
+      <name>/u/bengaluru_dev</name>
+      <uri>https://www.reddit.com/user/bengaluru_dev</uri>
+    </author>
+    <content type="html">&lt;p&gt;The metro's new line is finally open. What do you think about the fares?&lt;/p&gt;</content>
+    <id>t3_1def567</id>
+    <link href="https://www.reddit.com/r/india/comments/1def567/metro_line_open/"/>
+    <updated>2026-12-10T09:05:00+00:00</updated>
+    <published>2026-12-10T09:05:00+00:00</published>
+    <title>Namma Metro's new line is finally open</title>
+  </entry>
+</feed>

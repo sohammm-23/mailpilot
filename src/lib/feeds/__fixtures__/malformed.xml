@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Broken but recognisable</title>
+    <link>https://broken.example.com</link>
+    <item>
+      <title>Half an item &amp; still readable</title>
+      <link>https://broken.example.com/half</link>
+      <description>A description with a stray ampersand & and no closing tags.

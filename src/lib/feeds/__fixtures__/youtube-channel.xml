@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+  <link rel="self" href="https://www.youtube.com/feeds/videos.xml?channel_id=UCBJycsmduvYEL83R_U4JriQ"/>
+  <id>yt:channel:UCBJycsmduvYEL83R_U4JriQ</id>
+  <yt:channelId>UCBJycsmduvYEL83R_U4JriQ</yt:channelId>
+  <title>Marques Brownlee</title>
+  <link rel="alternate" href="https://www.youtube.com/channel/UCBJycsmduvYEL83R_U4JriQ"/>
+  <author>
+    <name>Marques Brownlee</name>
+    <uri>https://www.youtube.com/channel/UCBJycsmduvYEL83R_U4JriQ</uri>
+  </author>
+  <published>1970-01-01T00:00:00+00:00</published>
+  <entry>
+    <id>yt:video:abc123DEF_-</id>
+    <yt:videoId>abc123DEF_-</yt:videoId>
+    <yt:channelId>UCBJycsmduvYEL83R_U4JriQ</yt:channelId>
+    <title>iPhone 17 Review: The One to Buy!</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=abc123DEF_-"/>
+    <published>2026-09-20T14:00:00+00:00</published>
+    <updated>2026-09-21T08:30:00+00:00</updated>
+    <media:group>
+      <media:title>iPhone 17 Review: The One to Buy!</media:title>
+      <media:content url="https://www.youtube.com/v/abc123DEF_-?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+      <media:thumbnail url="https://i3.ytimg.com/vi/abc123DEF_-/hqdefault.jpg" width="480" height="360"/>
+      <media:description>Our full review of the iPhone 17 — battery, camera &amp; more. &#39;Great&#39; value at $799.</media:description>
+    </media:group>
+    <author>
+      <name>Marques Brownlee</name>
+      <uri>https://www.youtube.com/channel/UCBJycsmduvYEL83R_U4JriQ</uri>
+    </author>
+  </entry>
+  <entry>
+    <id>yt:video:XYZ987ghi-jk</id>
+    <yt:videoId>XYZ987ghi-jk</yt:videoId>
+    <yt:channelId>UCBJycsmduvYEL83R_U4JriQ</yt:channelId>
+    <title>Smartphone Awards 2026!</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=XYZ987ghi-jk"/>
+    <published>2026-09-18T16:15:00+00:00</published>
+    <updated>2026-09-18T16:20:00+00:00</updated>
+    <media:group>
+      <media:title>Smartphone Awards 2026!</media:title>
+      <media:content url="https://www.youtube.com/v/XYZ987ghi-jk?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+      <media:thumbnail url="https://i3.ytimg.com/vi/XYZ987ghi-jk/hqdefault.jpg" width="480" height="360"/>
+      <media:description>The best phones of the year, picked by you. Timestamps below.</media:description>
+    </media:group>
+    <author>
+      <name>Marques Brownlee</name>
+    </author>
+  </entry>
+</feed>

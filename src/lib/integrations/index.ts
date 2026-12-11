@@ -7,10 +7,12 @@ import type { Integration } from "@/lib/workflow/types";
 import { aiIntegration } from "./ai";
 import { calendarIntegration } from "./calendar";
 import { coreIntegration } from "./core";
+import { feedsIntegration } from "./feeds";
 import { gmailIntegration } from "./gmail";
 import { iosIntegration } from "./ios";
 import { pushIntegration } from "./push";
 import { scheduleIntegration } from "./schedule";
+import { youtubeIntegration } from "./youtube";
 
 export const integrations: Integration[] = [
   coreIntegration,
@@ -20,4 +22,6 @@ export const integrations: Integration[] = [
   pushIntegration,
   scheduleIntegration,
   iosIntegration,
+  youtubeIntegration,
+  feedsIntegration,
 ];
