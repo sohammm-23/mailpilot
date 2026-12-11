@@ -11,7 +11,12 @@ async function main() {
   const { compileWorkflow } = await import("@/lib/workflow/compiler/compile");
   const { integrations } = await import("@/lib/integrations");
 
-  const base = getDefaultProvider();
+  const llmMod = await import("@/lib/llm");
+  const only = process.env.DEBUG_PROVIDER;
+  const base =
+    only === "gemini"
+      ? new llmMod.GeminiProvider({ apiKey: process.env.GEMINI_API_KEY ?? "" })
+      : getDefaultProvider();
   let call = 0;
   const llm = {
     id: base.id,
