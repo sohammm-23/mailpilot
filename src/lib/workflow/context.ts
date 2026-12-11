@@ -14,6 +14,10 @@ import {
 } from "@/lib/integrations/google-services";
 import { getProviderForUser } from "@/lib/llm/router";
 import type { LLMProvider } from "@/lib/llm/types";
+import {
+  createPushService,
+  type PushService,
+} from "@/lib/push/service";
 import type { ConnectionKind, StepContext } from "@/lib/workflow/types";
 
 export type StepContextParams = {
@@ -28,6 +32,8 @@ export type StepContextFactoryDeps = {
   getProvider?(userId: string): Promise<LLMProvider>;
   /** Defaults to `createGoogleServices`. */
   createGoogleServices?(userId: string): Promise<GoogleServices>;
+  /** Defaults to `createPushService`. */
+  createPushService?(userId: string): PushService;
   /** Defaults to `() => new Date()`. */
   now?(): Date;
 };
@@ -46,11 +52,13 @@ export function createStepContextFactory(
 ): StepContextFactory {
   const resolveProvider = deps.getProvider ?? getProviderForUser;
   const resolveGoogle = deps.createGoogleServices ?? createGoogleServices;
+  const resolvePush = deps.createPushService ?? createPushService;
   const now = deps.now ?? (() => new Date());
 
   return function createStepContext(params: StepContextParams): StepContext {
     let llmPromise: Promise<LLMProvider> | null = null;
     let googlePromise: Promise<GoogleServices> | null = null;
+    let pushPromise: Promise<PushService> | null = null;
 
     return {
       userId: params.userId,
@@ -67,6 +75,10 @@ export function createStepContextFactory(
         if (connection === "google") {
           googlePromise ??= resolveGoogle(params.userId);
           return (await googlePromise) as T;
+        }
+        if (connection === "push") {
+          pushPromise ??= Promise.resolve(resolvePush(params.userId));
+          return (await pushPromise) as T;
         }
         throw new Error(
           `The "${connection}" connection is not available yet. Connect it in Settings to use this automation.`,

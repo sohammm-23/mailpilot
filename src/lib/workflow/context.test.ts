@@ -44,6 +44,17 @@ describe("createStepContextFactory", () => {
     expect(createGoogleServices).toHaveBeenCalledTimes(1);
   });
 
+  it("memoizes the push service per run", async () => {
+    const service = { send: vi.fn() };
+    const createPushService = vi.fn(() => service);
+    const ctx = createStepContextFactory({ createPushService })(params());
+
+    await expect(ctx.get("push")).resolves.toBe(service);
+    await expect(ctx.get("push")).resolves.toBe(service);
+    expect(createPushService).toHaveBeenCalledTimes(1);
+    expect(createPushService).toHaveBeenCalledWith("user-1");
+  });
+
   it("does not share memoized clients between two runs", async () => {
     const createGoogleServices = vi.fn(async () => ({ run: createGoogleServices.mock.calls.length }));
     const factory = createStepContextFactory({

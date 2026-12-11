@@ -45,6 +45,12 @@ const envSchema = z.object({
   GROQ_API_KEY: optionalString,
   TELEGRAM_BOT_TOKEN: optionalString,
   GMAIL_PUBSUB_TOPIC: optionalString,
+  // Web Push (VAPID). Optional so the app and worker boot without them; push
+  // features report "not configured" until all three are set. Generate a pair
+  // with `npx tsx scripts/generate-vapid.ts`.
+  PUSH_VAPID_PUBLIC_KEY: optionalString,
+  PUSH_VAPID_PRIVATE_KEY: optionalString,
+  PUSH_VAPID_SUBJECT: optionalString,
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -68,6 +74,49 @@ export function getEnv(): Env {
 
   cached = parsed.data;
   return cached;
+}
+
+export type PushVapidConfig = {
+  publicKey: string;
+  privateKey: string;
+  /** `mailto:` address or `https://` URL identifying the sender. */
+  subject: string;
+};
+
+const VAPID_SUBJECT_PATTERN = /^(mailto:.+|https:\/\/.+)$/i;
+
+/**
+ * The VAPID configuration, or `null` when push is not set up. Callers that
+ * send notifications should use this; callers that only render UI can use it
+ * to show a "not configured" state.
+ */
+export function getPushVapidConfig(): PushVapidConfig | null {
+  const { PUSH_VAPID_PUBLIC_KEY, PUSH_VAPID_PRIVATE_KEY, PUSH_VAPID_SUBJECT } =
+    getEnv();
+  if (!PUSH_VAPID_PUBLIC_KEY || !PUSH_VAPID_PRIVATE_KEY || !PUSH_VAPID_SUBJECT) {
+    return null;
+  }
+  if (!VAPID_SUBJECT_PATTERN.test(PUSH_VAPID_SUBJECT)) {
+    throw new Error(
+      "PUSH_VAPID_SUBJECT must be a mailto: address or an https:// URL",
+    );
+  }
+  return {
+    publicKey: PUSH_VAPID_PUBLIC_KEY,
+    privateKey: PUSH_VAPID_PRIVATE_KEY,
+    subject: PUSH_VAPID_SUBJECT,
+  };
+}
+
+/** Throws a helpful error if push is not configured. */
+export function requirePushVapidConfig(): PushVapidConfig {
+  const config = getPushVapidConfig();
+  if (!config) {
+    throw new Error(
+      "Push notifications are not configured: set PUSH_VAPID_PUBLIC_KEY, PUSH_VAPID_PRIVATE_KEY and PUSH_VAPID_SUBJECT",
+    );
+  }
+  return config;
 }
 
 /** Throws a helpful error if Google OAuth credentials are not configured. */

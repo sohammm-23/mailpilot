@@ -7,6 +7,12 @@ const mocks = vi.hoisted(() => ({
   getProviderForUser: vi.fn(async () => ({ id: "fake-provider" })),
 }));
 
+vi.mock("@/lib/google/oauth", () => ({
+  getGoogleClientForUser: vi.fn(async () => {
+    throw new Error("not connected");
+  }),
+}));
+
 vi.mock("@/lib/llm/router", () => ({
   getProviderForUser: mocks.getProviderForUser,
 }));
@@ -61,6 +67,8 @@ describe("compileForUser", () => {
         expect.objectContaining({ id: "gmail" }),
         expect.objectContaining({ id: "calendar" }),
       ]),
+      // No Google connection in this test → falls back to the default zone.
+      { timeZone: "Asia/Kolkata" },
     );
   });
 
@@ -94,4 +102,31 @@ describe("compileForUser", () => {
       expect(result).toEqual({ ok: false, error: `failed: ${kind}` });
     },
   );
+});
+
+describe("withDefaultScheduleTimeZone", () => {
+  it("fills the user's zone into schedule triggers without one", async () => {
+    const { withDefaultScheduleTimeZone } = await import("./services");
+    const wf = {
+      version: 2 as const,
+      trigger: { type: "schedule.daily", config: { time: "08:00" } },
+      steps: [],
+    };
+    expect(withDefaultScheduleTimeZone(wf, "Asia/Kolkata").trigger.config).toEqual({
+      time: "08:00",
+      timeZone: "Asia/Kolkata",
+    });
+  });
+
+  it("keeps an explicit zone and ignores non-schedule triggers", async () => {
+    const { withDefaultScheduleTimeZone } = await import("./services");
+    const explicit = {
+      version: 2 as const,
+      trigger: { type: "schedule.cron", config: { cron: "0 8 * * *", timeZone: "Europe/London" } },
+      steps: [],
+    };
+    expect(withDefaultScheduleTimeZone(explicit, "Asia/Kolkata")).toBe(explicit);
+    const gmail = { version: 2 as const, trigger: { type: "gmail.new_email", config: {} }, steps: [] };
+    expect(withDefaultScheduleTimeZone(gmail, "Asia/Kolkata")).toBe(gmail);
+  });
 });

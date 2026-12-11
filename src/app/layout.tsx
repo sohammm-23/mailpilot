@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -16,6 +16,26 @@ export const metadata: Metadata = {
   title: "mailpilot — email automations in plain English",
   description:
     "Write email automations in plain English. mailpilot compiles them to rules, dry-runs them on old mail, and logs every action so you can undo it.",
+  applicationName: "mailpilot",
+  manifest: "/manifest.webmanifest",
+  // iOS: installable-only web app. `capable` emits apple-mobile-web-app-capable;
+  // Web Push on iOS only works in the Home Screen app (iOS 16.4+).
+  appleWebApp: {
+    capable: true,
+    title: "mailpilot",
+    statusBarStyle: "black-translucent",
+  },
+  icons: {
+    icon: "/icons/icon-192.png",
+    apple: "/icons/apple-touch-icon.png",
+  },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#171717",
 };
 
 export default function RootLayout({

@@ -11,6 +11,7 @@ import { registerDispatchEventJob } from "./jobs/dispatch-event";
 import { registerProcessMessageJob } from "./jobs/process-message";
 import { registerRunWorkflowJob } from "./jobs/run-workflow";
 import { registerScannerJob } from "./jobs/scanners";
+import { SCHEDULE_TICK_JOB, registerScheduleTickJob } from "./jobs/schedule-tick";
 import { registerSyncMailboxJob } from "./jobs/sync-mailbox";
 import { POLL_ALL_JOB, registerPoller } from "./poller";
 
@@ -37,7 +38,7 @@ const PLACEHOLDER_JOBS = [
 async function main(): Promise<void> {
   const boss = await getBoss();
 
-  const queueNames = [...Object.values(JOBS), POLL_ALL_JOB];
+  const queueNames = [...Object.values(JOBS), POLL_ALL_JOB, SCHEDULE_TICK_JOB];
   for (const name of queueNames) {
     if (name === JOBS.PROCESS_MESSAGE || name === JOBS.RUN_WORKFLOW) {
       // Retry transient failures (LLM rate limits, API hiccups) with backoff.
@@ -60,6 +61,7 @@ async function main(): Promise<void> {
   await registerDispatchEventJob(boss);
   await registerRunWorkflowJob(boss);
   await registerScannerJob(boss);
+  await registerScheduleTickJob(boss);
   await registerPoller(boss);
 
   for (const name of PLACEHOLDER_JOBS) {
@@ -74,7 +76,7 @@ async function main(): Promise<void> {
     `[worker] started; listening for jobs: ${queueNames.join(", ")}`,
   );
   console.log(
-    `[worker] active handlers: ${JOBS.SYNC_MAILBOX}, ${JOBS.PROCESS_MESSAGE} (forwarding), ${JOBS.DISPATCH_EVENT}, ${JOBS.RUN_WORKFLOW}, ${JOBS.SCAN_EVENTS}, ${POLL_ALL_JOB}; placeholders: ${PLACEHOLDER_JOBS.join(", ")}`,
+    `[worker] active handlers: ${JOBS.SYNC_MAILBOX}, ${JOBS.PROCESS_MESSAGE} (forwarding), ${JOBS.DISPATCH_EVENT}, ${JOBS.RUN_WORKFLOW}, ${JOBS.SCAN_EVENTS}, ${SCHEDULE_TICK_JOB}, ${POLL_ALL_JOB}; placeholders: ${PLACEHOLDER_JOBS.join(", ")}`,
   );
 
   let shuttingDown = false;

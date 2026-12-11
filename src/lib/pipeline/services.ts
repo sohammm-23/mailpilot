@@ -27,6 +27,7 @@ import {
   evaluateRules,
   type CompiledRule,
 } from "@/lib/engine";
+import { getPrimaryTimeZone } from "@/lib/google/calendar";
 import { getMessage, listRecentMessageIds } from "@/lib/google/gmail";
 import { getGoogleClientForUser } from "@/lib/google/oauth";
 import {
@@ -216,7 +217,10 @@ export async function compileForUser(
 ): Promise<CompileForUserResult> {
   const llm = await getProviderForUser(userId);
   const registry = getRegistry();
-  const result = await compileWorkflow(text, llm, registry.listIntegrations());
+  const timeZone = await resolveUserTimeZone(userId);
+  const result = await compileWorkflow(text, llm, registry.listIntegrations(), {
+    timeZone,
+  });
 
   if (!result.ok) {
     return result.kind === "needs_info"
@@ -224,13 +228,48 @@ export async function compileForUser(
       : { ok: false, error: result.message };
   }
 
+  const workflow = withDefaultScheduleTimeZone(result.workflow, timeZone);
   return {
     ok: true,
     name: result.name,
-    workflow: result.workflow,
-    rule: result.workflow,
-    description: describeWorkflow(result.workflow, registry),
+    workflow,
+    rule: workflow,
+    description: describeWorkflow(workflow, registry),
     warnings: result.warnings,
+  };
+}
+
+/** Fallback when the user's Google Calendar time zone can't be read. */
+export const FALLBACK_TIME_ZONE = "Asia/Kolkata";
+
+/** The user's Google Calendar time zone, else FALLBACK_TIME_ZONE. Never throws. */
+export async function resolveUserTimeZone(userId: string): Promise<string> {
+  try {
+    const auth = await getGoogleClientForUser(userId);
+    const calendar = google.calendar({ version: "v3", auth });
+    const tz = await getPrimaryTimeZone(calendar);
+    return tz && tz !== "UTC" ? tz : FALLBACK_TIME_ZONE;
+  } catch {
+    return FALLBACK_TIME_ZONE;
+  }
+}
+
+/**
+ * Schedule triggers default to UTC in their schema; a user saying "every day at
+ * 8am" means their local 8am. Fill in the user's zone when the compiler didn't.
+ */
+export function withDefaultScheduleTimeZone(
+  workflow: Workflow,
+  timeZone: string,
+): Workflow {
+  if (!workflow.trigger.type.startsWith("schedule.")) return workflow;
+  const config = workflow.trigger.config ?? {};
+  if (typeof config.timeZone === "string" && config.timeZone.length > 0) {
+    return workflow;
+  }
+  return {
+    ...workflow,
+    trigger: { ...workflow.trigger, config: { ...config, timeZone } },
   };
 }
 
