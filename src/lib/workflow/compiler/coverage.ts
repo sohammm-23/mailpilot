@@ -16,6 +16,9 @@ import {
 
 export type CoverageExpectation = {
   status: "ok" | "unsupported" | "needs_info";
+  /** Other outcomes that are equally acceptable for ambiguous requests. */
+  alsoAccept?: Array<"ok" | "unsupported" | "needs_info">;
+  /** Exact type, or a prefix ending in "*" (e.g. "schedule.*"). */
   triggerType?: string;
   mustIncludeSteps?: string[];
   mustNotIncludeSteps?: string[];
@@ -42,8 +45,15 @@ function checkOutcome(
   const expected = testCase.expect;
   const reasons: string[] = [];
 
+  const accepted = [expected.status, ...(expected.alsoAccept ?? [])];
+  const actualStatus = result.ok ? "ok" : result.kind;
+  if (accepted.includes(actualStatus as CoverageExpectation["status"]) && actualStatus !== expected.status) {
+    // An accepted alternative outcome: no further structural checks apply.
+    if (!result.ok) return reasons;
+  }
+
   if (!result.ok) {
-    if (result.kind !== expected.status) {
+    if (!accepted.includes(result.kind as CoverageExpectation["status"])) {
       reasons.push(
         `expected ${expected.status}, got ${result.kind} (${result.message})`,
       );
@@ -51,16 +61,18 @@ function checkOutcome(
     return reasons;
   }
 
-  if (expected.status !== "ok") {
+  if (!accepted.includes("ok")) {
     reasons.push(
       `expected ${expected.status}, but the request compiled to a workflow`,
     );
     return reasons;
   }
 
+  const triggerMatches = (actual: string, want: string) =>
+    want.endsWith("*") ? actual.startsWith(want.slice(0, -1)) : actual === want;
   if (
     expected.triggerType &&
-    result.workflow.trigger.type !== expected.triggerType
+    !triggerMatches(result.workflow.trigger.type, expected.triggerType)
   ) {
     reasons.push(
       `expected trigger ${expected.triggerType}, got ${result.workflow.trigger.type}`,

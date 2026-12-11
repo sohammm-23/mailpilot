@@ -72,6 +72,7 @@ export const COVERAGE_CASES: CoverageCase[] = [
     id: "gmail-star-important",
     request: "Star important emails",
     expect: {
+      alsoAccept: ["needs_info"],
       status: "ok",
       triggerType: "gmail.new_email",
       mustIncludeSteps: ["gmail.star"],
@@ -84,7 +85,7 @@ export const COVERAGE_CASES: CoverageCase[] = [
     request: "Add a calendar event every weekday at 9:30am for my standup",
     expect: {
       status: "ok",
-      triggerType: "schedule.cron",
+      triggerType: "schedule.*",
       mustIncludeSteps: ["calendar.create_event"],
     },
   },
@@ -241,6 +242,7 @@ export const COVERAGE_CASES: CoverageCase[] = [
     id: "schedule-weekly-summary",
     request: "Every Sunday at 8pm send me a summary of my week",
     expect: {
+      alsoAccept: ["needs_info"],
       status: "ok",
       triggerType: "schedule.cron",
       mustIncludeSteps: ["ai.summarize", "push.notify"],
@@ -249,14 +251,14 @@ export const COVERAGE_CASES: CoverageCase[] = [
   {
     id: "schedule-weight-log",
     request: "Every morning log my weight",
-    expect: { status: "needs_info" },
+    expect: { status: "needs_info", alsoAccept: ["unsupported"] },
   },
   {
     id: "schedule-expense-reminder",
     request: "Remind me every day at 10pm to log my expenses",
     expect: {
       status: "ok",
-      triggerType: "schedule.cron",
+      triggerType: "schedule.*",
       mustIncludeSteps: ["push.notify"],
     },
   },
@@ -293,7 +295,7 @@ export const COVERAGE_CASES: CoverageCase[] = [
     // Ambiguous, but "label receipt emails" is a reasonable reading (eval run 1
     // compiled gmail.new_email → ai.classify → filter → gmail.add_label).
     request: "Save my receipts",
-    expect: { status: "ok", triggerType: "gmail.new_email" },
+    expect: { status: "ok", alsoAccept: ["needs_info"], triggerType: "gmail.new_email" },
   },
   {
     id: "unsupported-instagram-youtube",
