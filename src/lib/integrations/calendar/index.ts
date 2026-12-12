@@ -18,7 +18,7 @@ export const calendarIntegration: Integration = {
   triggers: calendarTriggers,
   actions: calendarActions,
   limitations: [
-    "Cannot invite or email attendees automatically — Google is always called with sendUpdates `none`.",
+    "Cannot invite or email attendees automatically. Google is always called with sendUpdates `none`.",
     "Cannot access other people's calendars, only your own primary calendar.",
     "Deleted events restored by undo get a new Google event id.",
   ],

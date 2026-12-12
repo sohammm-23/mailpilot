@@ -24,20 +24,20 @@
 <text x="56" y="78" class="title">What you can build with mailpilot</text>
 <text x="58" y="110" class="sub">Write it in plain English. Each line is one automation, each stop is a step it runs.</text>
 <g transform="translate(60,142)"><circle cx="8" cy="0" r="7" fill="#FFFDF8" stroke="#1B1A17" stroke-width="3.5"/><text x="24" y="4" class="mono">AI / filter step</text><circle cx="160" cy="0" r="8" fill="#1B1A17"/><text x="176" y="4" class="mono">does something</text></g>
-<path id="m0" class="track" stroke="#E8590C" d="M110 214 H860 C960 214 960 426.5 1050 426.5"/>
+<path id="m0" class="track" stroke="#5A7A9A" d="M110 214 H860 C960 214 960 426.5 1050 426.5"/>
 <path id="m1" class="track" stroke="#2F6B3A" d="M110 314 H570"/>
-<path id="m2" class="track" stroke="#3E5C76" d="M110 414 H570"/>
+<path id="m2" class="track" stroke="#A8705A" d="M110 414 H570"/>
 <path id="m3" class="track" stroke="#B7791F" d="M110 514 H860 C960 514 960 435.5 1050 435.5"/>
 <path id="m4" class="track" stroke="#B42318" d="M110 614 H860 C960 614 960 444.5 1050 444.5"/>
 <path id="m5" class="track" stroke="#1B1A17" d="M110 714 H860 C960 714 960 453.5 1050 453.5"/>
 <text x="56" y="186" class="name">Log every UPI payment</text>
-<circle cx="110" cy="214" r="12" fill="#E8590C"/>
+<circle cx="110" cy="214" r="12" fill="#5A7A9A"/>
 <text x="94" y="244" class="lbl">SMS says “debited”</text>
 <text x="94" y="260" class="mono">ios.message_received</text>
-<circle cx="340" cy="214" r="9" fill="#FFFDF8" stroke="#E8590C" stroke-width="4"/>
+<circle cx="340" cy="214" r="9" fill="#FFFDF8" stroke="#5A7A9A" stroke-width="4"/>
 <text x="324" y="244" class="lbl">Read amount, merchant</text>
 <text x="324" y="260" class="mono">ai.extract</text>
-<circle cx="570" cy="214" r="10" fill="#E8590C"/>
+<circle cx="570" cy="214" r="10" fill="#5A7A9A"/>
 <text x="554" y="244" class="lbl">Add row to “Expenses”</text>
 <text x="554" y="260" class="mono">sheets.append_row</text>
 <text x="56" y="286" class="name">Never miss a delivery</text>
@@ -51,13 +51,13 @@
 <text x="594" y="311" class="lbl">All-day calendar event</text>
 <text x="594" y="327" class="mono">calendar.create_event</text>
 <text x="56" y="386" class="name">Star interview invites</text>
-<circle cx="110" cy="414" r="12" fill="#3E5C76"/>
+<circle cx="110" cy="414" r="12" fill="#A8705A"/>
 <text x="94" y="444" class="lbl">Any new email</text>
 <text x="94" y="460" class="mono">gmail.new_email</text>
-<circle cx="340" cy="414" r="9" fill="#FFFDF8" stroke="#3E5C76" stroke-width="4"/>
+<circle cx="340" cy="414" r="9" fill="#FFFDF8" stroke="#A8705A" stroke-width="4"/>
 <text x="324" y="444" class="lbl">“From a recruiter?”</text>
 <text x="324" y="460" class="mono">ai.classify → filter</text>
-<circle cx="570" cy="414" r="12" fill="#3E5C76"/>
+<circle cx="570" cy="414" r="12" fill="#A8705A"/>
 <text x="594" y="411" class="lbl">Star it</text>
 <text x="594" y="427" class="mono">gmail.star</text>
 <text x="56" y="486" class="name">Sunday night recap</text>

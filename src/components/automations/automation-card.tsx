@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import { Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 
@@ -9,61 +9,42 @@ import {
   setAutomationEnabledAction,
   updateAutomationModeAction,
 } from "@/app/(dashboard)/automations/actions";
-import { IntegrationIcon } from "@/components/integrations/integration-icon";
-import { Badge } from "@/components/ui/badge";
+import {
+  ModeSegmented,
+  type AutomationMode,
+} from "@/components/automations/mode-segmented";
+import { MiniRoute, type MiniRouteStep } from "@/components/route-line";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 
-const MODE_ITEMS = {
+const MODE_LABEL: Record<AutomationMode, string> = {
   suggest: "Suggest",
   approve: "Ask first",
   auto: "Auto",
-} as const;
-
-type Mode = keyof typeof MODE_ITEMS;
-
-const MODE_BADGE: Record<Mode, { label: string; className: string }> = {
-  suggest: {
-    label: "Suggest",
-    className: "bg-sky-500/10 text-sky-700 dark:text-sky-300",
-  },
-  approve: {
-    label: "Ask first",
-    className: "bg-amber-500/10 text-amber-700 dark:text-amber-300",
-  },
-  auto: {
-    label: "Auto",
-    className: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
-  },
 };
 
 export type AutomationCardProps = {
   id: string;
   name: string;
   description: string;
-  mode: Mode;
+  mode: AutomationMode;
   enabled: boolean;
   /** v2 presentation metadata. */
   triggerTitle?: string | null;
   triggerType?: string | null;
   stepCount?: number;
+  steps?: MiniRouteStep[];
 };
 
 export function AutomationCard({
@@ -75,10 +56,11 @@ export function AutomationCard({
   triggerTitle,
   triggerType,
   stepCount,
+  steps = [],
 }: AutomationCardProps) {
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [modeValue, setModeValue] = useOptimistic(mode);
   const [isPending, startTransition] = useTransition();
-  const badge = MODE_BADGE[mode];
 
   function handleToggle(next: boolean) {
     startTransition(async () => {
@@ -91,14 +73,15 @@ export function AutomationCard({
     });
   }
 
-  function handleMode(next: Mode) {
+  function handleMode(next: AutomationMode) {
     startTransition(async () => {
+      setModeValue(next);
       const result = await updateAutomationModeAction({ id, mode: next });
       if (!result.ok) {
         toast.error(result.error);
         return;
       }
-      toast.success(`Mode set to ${MODE_ITEMS[next]}`);
+      toast.success(`Mode set to ${MODE_LABEL[next]}`);
     });
   }
 
@@ -115,119 +98,96 @@ export function AutomationCard({
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex min-w-0 flex-col gap-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <CardTitle className="text-base">{name}</CardTitle>
-              <Badge variant="outline" className={badge.className}>
-                {badge.label}
-              </Badge>
-              {!enabled ? (
-                <Badge variant="outline" className="text-muted-foreground">
-                  Paused
-                </Badge>
-              ) : null}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <Select
-              items={MODE_ITEMS}
-              value={mode}
-              onValueChange={(value) => {
-                if (value) handleMode(value);
-              }}
-              disabled={isPending}
-            >
-              <SelectTrigger
-                size="sm"
-                aria-label={`Mode for ${name}`}
-                className="w-32"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="suggest">Suggest</SelectItem>
-                <SelectItem value="approve">Ask first</SelectItem>
-                <SelectItem value="auto">Auto</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <div className="flex items-center gap-2">
-              <Label
-                htmlFor={`enabled-${id}`}
-                className="text-xs text-muted-foreground"
-              >
-                {enabled ? "Enabled" : "Off"}
-              </Label>
-              <Switch
-                id={`enabled-${id}`}
-                checked={enabled}
-                onCheckedChange={handleToggle}
-                disabled={isPending}
-              />
-            </div>
-
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label={`Delete ${name}`}
-              onClick={() => setConfirmOpen(true)}
-              disabled={isPending}
-            >
-              <Trash2Icon />
-            </Button>
-          </div>
-        </div>
-      </CardHeader>
-
-      <CardContent className="flex flex-col gap-2">
-        {triggerTitle ? (
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <IntegrationIcon id={triggerType?.split(".")[0] ?? "core"} />
-            <span className="text-foreground/80">{triggerTitle}</span>
-            {typeof stepCount === "number" ? (
-              <span>
-                · {stepCount} step{stepCount === 1 ? "" : "s"}
+    <article className="group/card border-b border-hairline py-5 first:pt-0 last:border-b-0 last:pb-0">
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <h3 className="font-display text-xl leading-snug tracking-tight">
+            {name}
+            {!enabled ? (
+              <span className="ml-2 align-middle font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                Paused
               </span>
             ) : null}
-          </div>
-        ) : null}
-        <p className="text-sm text-muted-foreground">{description}</p>
-      </CardContent>
+          </h3>
+          {triggerTitle ? (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <MiniRoute
+                triggerType={triggerType ?? "core"}
+                steps={steps}
+                live
+              />
+              <span className="font-mono text-[10px] text-muted-foreground">
+                {triggerTitle}
+                {typeof stepCount === "number"
+                  ? ` · ${stepCount} step${stepCount === 1 ? "" : "s"}`
+                  : ""}
+              </span>
+            </div>
+          ) : null}
+          <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
+            {description}
+          </p>
+        </div>
 
-      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delete this automation?</DialogTitle>
-            <DialogDescription>
-              &ldquo;{name}&rdquo; will stop running. Actions it already took
-              stay in your Activity log and can still be undone.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setConfirmOpen(false)}
-              disabled={isPending}
+        <div className="flex flex-wrap items-center gap-3">
+          <ModeSegmented
+            value={modeValue}
+            onChange={handleMode}
+            disabled={isPending}
+            label={`Mode for ${name}`}
+          />
+
+          <div className="flex items-center gap-2">
+            <Label
+              htmlFor={`enabled-${id}`}
+              className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground"
             >
-              Cancel
-            </Button>
-            <Button
-              type="button"
+              {enabled ? "On" : "Off"}
+            </Label>
+            <Switch
+              id={`enabled-${id}`}
+              checked={enabled}
+              onCheckedChange={handleToggle}
+              disabled={isPending}
+              aria-label={`${enabled ? "Pause" : "Enable"} ${name}`}
+            />
+          </div>
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Delete ${name}`}
+            onClick={() => setConfirmOpen(true)}
+            disabled={isPending}
+            className="size-10 text-muted-foreground hover:text-destructive sm:size-7"
+          >
+            <Trash2Icon />
+          </Button>
+        </div>
+      </div>
+
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this automation?</AlertDialogTitle>
+            <AlertDialogDescription>
+              &ldquo;{name}&rdquo; will stop running. Actions it already took
+              stay in Activity and can still be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
               variant="destructive"
               onClick={handleDelete}
               disabled={isPending}
             >
               {isPending ? "Deleting…" : "Delete automation"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </Card>
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </article>
   );
 }

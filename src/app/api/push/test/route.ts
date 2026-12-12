@@ -26,7 +26,7 @@ export async function POST(): Promise<Response> {
       return Response.json(
         {
           error:
-            "No devices with notifications enabled — open Settings → Notifications",
+            "No devices with notifications enabled. Open Settings, then Notifications.",
         },
         { status: 400 },
       );
@@ -35,7 +35,7 @@ export async function POST(): Promise<Response> {
       return Response.json(
         {
           error:
-            "No device accepted the notification — remove it and enable notifications again",
+            "No device accepted the notification. Remove it and enable notifications again.",
           sent: result.sent,
           failed: result.failed,
         },

@@ -13,7 +13,7 @@ export const feedsIntegration: Integration = {
   id: "feeds",
   title: "RSS / Atom feeds",
   description:
-    "Watch any public RSS or Atom feed — blogs, news, podcasts, forums — and Reddit subreddits like `r/india`. Trigger a workflow on new items or fetch the latest items for a digest.",
+    "Watch any public RSS or Atom feed (blogs, news, podcasts, forums) and Reddit subreddits like `r/india`. Trigger a workflow on new items or fetch the latest items for a digest.",
   connection: "none",
   triggers: feedsTriggers,
   actions: [latestItemsAction],

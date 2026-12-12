@@ -5,13 +5,14 @@ import {
   formatRelativeTime,
 } from "@/app/(dashboard)/_lib/format";
 import { ActivityFilters } from "@/components/activity/activity-filters";
+import { ActivityTabs } from "@/components/activity/activity-tabs";
 import { RunsList } from "@/components/activity/runs-list";
 import { toWorkflowRunView } from "@/components/activity/run-display";
 import { StatusBadge } from "@/components/activity/status-badge";
 import { UndoButton } from "@/components/activity/undo-button";
 import { describeStoredAction } from "@/components/action-log-display";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { TabsContent } from "@/components/ui/tabs";
 import { getDb } from "@/lib/db";
 import {
   listActivity,
@@ -27,7 +28,6 @@ import {
   firstSearchParam,
   parseActivityFilters,
   parseActivityTab,
-  type ActivityTab,
 } from "./schema";
 
 export const instant = false;
@@ -78,29 +78,19 @@ function canUndo(entry: ActivityEntry, registry: WorkflowRegistry): boolean {
   }
 }
 
-function TabLink({
-  tab,
-  current,
-  children,
-}: {
-  tab: ActivityTab;
-  current: ActivityTab;
-  children: React.ReactNode;
-}) {
-  const active = tab === current;
-  return (
-    <Link
-      href={tab === "runs" ? "/activity?tab=runs" : "/activity"}
-      aria-current={active ? "page" : undefined}
-      className={
-        active
-          ? "flex min-h-11 items-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground"
-          : "flex min-h-11 items-center rounded-md px-3 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
-      }
-    >
-      {children}
-    </Link>
-  );
+function clock(date: Date): string {
+  return new Intl.DateTimeFormat("en", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(date);
+}
+
+function shortDate(date: Date): string {
+  return new Intl.DateTimeFormat("en", {
+    month: "short",
+    day: "numeric",
+  }).format(date);
 }
 
 export default async function ActivityPage({
@@ -127,93 +117,92 @@ export default async function ActivityPage({
     tab === "runs" ? await listWorkflowRuns(db, user.id) : null;
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Activity</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Every action mailpilot takes, with the reason it took it and an undo
-            button — plus a history of workflow runs.
-          </p>
-        </div>
-        {tab === "actions" ? (
-          <ActivityFilters status={filters.status} />
-        ) : null}
-      </div>
+    <div className="flex flex-col gap-7">
+      <header>
+        <h1 className="font-display text-4xl tracking-tight sm:text-5xl">
+          Activity
+        </h1>
+        <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
+          Every action mailpilot takes, with the reason it took it. Undo
+          anything that changed. The Runs tab shows each run as a route.
+        </p>
+      </header>
 
-      <nav
-        aria-label="Activity view"
-        className="inline-flex w-fit gap-1 rounded-lg border border-border/70 bg-muted/40 p-1"
-      >
-        <TabLink tab="actions" current={tab}>
-          Actions
-        </TabLink>
-        <TabLink tab="runs" current={tab}>
-          Runs
-        </TabLink>
-      </nav>
+      <ActivityTabs value={tab}>
+        <TabsContent value="actions">
+          {actionsResult ? (
+          <div className="flex flex-col gap-5">
+            <div className="flex items-center justify-end">
+              <ActivityFilters status={filters.status} />
+            </div>
 
-      {actionsResult ? (
-        <>
-          <Card>
-            <CardContent className="p-0">
-              {actionsResult.entries.length === 0 ? (
-                <div className="flex flex-col items-center gap-1 px-4 py-12 text-center">
-                  <p className="text-sm font-medium">
-                    {filters.status
-                      ? `No ${filters.status} actions`
-                      : "Nothing here yet"}
-                  </p>
-                  <p className="max-w-sm text-sm text-muted-foreground">
-                    {filters.status
-                      ? "Try a different status filter."
-                      : "Once an automation matches an event, every action it takes shows up here with an undo button."}
-                  </p>
-                </div>
-              ) : (
-                <ul className="flex flex-col divide-y divide-border/70">
-                  {actionsResult.entries.map((entry) => {
-                    const undoable = canUndo(entry, registry);
-                    return (
-                      <li
-                        key={entry.id}
-                        className="flex flex-col gap-2 px-4 py-3.5"
+            {actionsResult.entries.length === 0 ? (
+              <p className="max-w-xl text-sm text-muted-foreground">
+                {filters.status
+                  ? `No ${filters.status} actions. Try a different status filter.`
+                  : "Nothing here yet. When an automation matches an event, every action it takes shows up here with an undo link."}
+              </p>
+            ) : (
+              <ol className="relative">
+                <span
+                  aria-hidden
+                  className="absolute bottom-3 left-[76px] top-3 w-px bg-hairline"
+                />
+                {actionsResult.entries.map((entry) => {
+                  const undoable = canUndo(entry, registry);
+                  return (
+                    <li
+                      key={entry.id}
+                      className="grid grid-cols-[52px_24px_minmax(0,1fr)] gap-3 py-4 first:pt-0"
+                    >
+                      <time
+                        dateTime={entry.createdAt.toISOString()}
+                        title={formatDateTime(entry.createdAt)}
+                        className="pt-0.5 font-mono text-[11px] tabular text-muted-foreground"
                       >
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div className="flex min-w-0 flex-col gap-0.5">
-                            <span className="truncate text-sm font-medium">
-                              {entry.automationName ?? (
-                                <span className="text-muted-foreground">
-                                  Deleted automation
-                                </span>
-                              )}
-                            </span>
-                            <span className="text-sm text-muted-foreground">
-                              {actionLabel(entry, registry)}
-                              {entry.workflowRunId && entry.stepId
-                                ? ` · ${entry.stepId}`
-                                : ""}
-                            </span>
-                          </div>
-                          <div className="flex flex-wrap items-center gap-2">
+                        {clock(entry.createdAt)}
+                        <span className="block text-[10px] text-muted-foreground/60">
+                          {shortDate(entry.createdAt)}
+                        </span>
+                      </time>
+                      <span className="relative z-[1] mt-1.5 justify-self-center">
+                        <span
+                          aria-hidden
+                          className="block size-2 rounded-full border border-hairline bg-surface"
+                        />
+                      </span>
+                      <div className="flex min-w-0 flex-col gap-1.5">
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                          <span className="text-sm font-medium">
+                            {entry.automationName ?? (
+                              <span className="text-muted-foreground">
+                                Deleted automation
+                              </span>
+                            )}
+                          </span>
+                          <div className="flex flex-wrap items-baseline gap-3">
                             <StatusBadge status={entry.status} />
-                            <time
-                              dateTime={entry.createdAt.toISOString()}
+                            <span
+                              className="font-mono text-[10px] text-muted-foreground"
                               title={formatDateTime(entry.createdAt)}
-                              className="text-xs text-muted-foreground"
                             >
                               {formatRelativeTime(entry.createdAt)}
-                            </time>
+                            </span>
                           </div>
                         </div>
-
                         <p className="text-sm text-muted-foreground">
+                          {actionLabel(entry, registry)}
+                          {entry.workflowRunId && entry.stepId ? (
+                            <span className="ml-2 font-mono text-[10px] text-muted-foreground/70">
+                              {entry.stepId}
+                            </span>
+                          ) : null}
+                        </p>
+                        <p className="text-sm leading-relaxed text-muted-foreground">
                           {entry.reason}
                         </p>
                         {entry.status === "failed" && entry.error ? (
-                          <p className="text-xs text-destructive">
-                            {entry.error}
-                          </p>
+                          <p className="text-xs text-failed">{entry.error}</p>
                         ) : null}
 
                         {undoable ? (
@@ -221,56 +210,65 @@ export default async function ActivityPage({
                             <UndoButton actionLogId={entry.id} />
                           </div>
                         ) : null}
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
-
-          {actionsResult.page > 0 || actionsResult.hasMore ? (
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs text-muted-foreground">
-                Page {actionsResult.page + 1}
-              </span>
-              <div className="flex gap-2">
-                {actionsResult.page > 0 ? (
-                  <Link
-                    href={pageHref(filters.status, actionsResult.page - 1)}
-                    className={buttonVariants({ variant: "outline", size: "sm" })}
-                  >
-                    Previous
-                  </Link>
-                ) : null}
-                {actionsResult.hasMore ? (
-                  <Link
-                    href={pageHref(filters.status, actionsResult.page + 1)}
-                    className={buttonVariants({ variant: "outline", size: "sm" })}
-                  >
-                    Next
-                  </Link>
-                ) : null}
-              </div>
-            </div>
-          ) : null}
-        </>
-      ) : null}
-
-      {runsResult ? (
-        <div className="flex flex-col gap-3">
-          <RunsList
-            runs={runsResult.runs.map((run) =>
-              toWorkflowRunView(run, registry),
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
             )}
-          />
-          {runsResult.hasMore ? (
-            <p className="text-xs text-muted-foreground">
-              Showing the {runsResult.pageSize} most recent runs.
-            </p>
+
+            {actionsResult.page > 0 || actionsResult.hasMore ? (
+              <div className="flex items-center justify-between gap-2 border-t border-hairline pt-4">
+                <span className="font-mono text-[11px] text-muted-foreground">
+                  Page {actionsResult.page + 1}
+                </span>
+                <div className="flex gap-2">
+                  {actionsResult.page > 0 ? (
+                    <Link
+                      href={pageHref(filters.status, actionsResult.page - 1)}
+                      className={buttonVariants({
+                        variant: "outline",
+                        size: "sm",
+                        className: "h-11 sm:h-7",
+                      })}
+                    >
+                      Previous
+                    </Link>
+                  ) : null}
+                  {actionsResult.hasMore ? (
+                    <Link
+                      href={pageHref(filters.status, actionsResult.page + 1)}
+                      className={buttonVariants({
+                        variant: "outline",
+                        size: "sm",
+                        className: "h-11 sm:h-7",
+                      })}
+                    >
+                      Next
+                    </Link>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
+          </div>
           ) : null}
-        </div>
-      ) : null}
+        </TabsContent>
+
+        <TabsContent value="runs">
+          <div className="flex flex-col gap-3">
+            <RunsList
+              runs={(runsResult?.runs ?? []).map((run) =>
+                toWorkflowRunView(run, registry),
+              )}
+            />
+            {runsResult?.hasMore ? (
+              <p className="border-t border-hairline pt-3 text-xs text-muted-foreground">
+                Showing the {runsResult.pageSize} most recent runs.
+              </p>
+            ) : null}
+          </div>
+        </TabsContent>
+      </ActivityTabs>
     </div>
   );
 }

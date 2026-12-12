@@ -21,7 +21,7 @@ export const youtubeIntegration: Integration = {
   actions: [latestVideosAction],
   limitations: [
     "Can't download videos, post comments, like, or read your watch history/subscriptions (no YouTube account access)",
-    "Video transcripts are not available — ai.summarize works from the title and description only.",
+    "Video transcripts are not available. ai.summarize works from the title and description only.",
     "Handles are resolved by reading a public YouTube channel page; if YouTube changes its markup, paste the UC… channel id instead.",
     "Polls public feeds at most every 10 minutes.",
   ],

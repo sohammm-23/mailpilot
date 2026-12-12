@@ -41,7 +41,7 @@ export function ApprovalButtons({ actionLogId }: { actionLogId: string }) {
           toast.error(result.error);
           return;
         }
-        toast.success("Rejected — nothing was changed");
+        toast.success("Rejected. Nothing was changed");
       } catch {
         toast.error("Could not reject that action. Please try again.");
       }
@@ -50,14 +50,15 @@ export function ApprovalButtons({ actionLogId }: { actionLogId: string }) {
 
   return (
     <div className="flex flex-wrap gap-2">
-      <Button type="button" onClick={handleApprove} disabled={busy}>
+      <Button type="button" onClick={handleApprove} disabled={busy} className="h-11 sm:h-9">
         {isApproving ? "Approving…" : "Approve"}
       </Button>
       <Button
         type="button"
-        variant="outline"
+        variant="ghost"
         onClick={handleReject}
         disabled={busy}
+        className="h-11 sm:h-9"
       >
         {isRejecting ? "Rejecting…" : "Reject"}
       </Button>

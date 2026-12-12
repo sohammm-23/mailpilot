@@ -1,11 +1,6 @@
 import { AutomationCard } from "@/components/automations/automation-card";
 import { NewAutomationForm } from "@/components/automations/new-automation-form";
-import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import type { MiniRouteStep } from "@/components/route-line";
 import { getDb } from "@/lib/db";
 import { listAutomations } from "@/lib/queries/automations";
 import { requireUser } from "@/lib/session";
@@ -33,11 +28,12 @@ type AutomationView = {
   triggerTitle: string | null;
   triggerType: string | null;
   stepCount?: number;
+  steps?: MiniRouteStep[];
 };
 
 /**
  * Describe a stored automation (v2 document, or a v1 rule migrated on read).
- * A row that cannot be parsed still renders, with a clear message, instead of
+ * A row that cannot be parsed still renders with a clear message instead of
  * breaking the whole page.
  */
 function viewAutomation(
@@ -52,6 +48,11 @@ function viewAutomation(
       triggerTitle: display.trigger.title,
       triggerType: display.trigger.type,
       stepCount: display.steps.length,
+      steps: display.steps.map((step) => ({
+        type: step.type,
+        sideEffect: step.sideEffect,
+        title: step.title,
+      })),
     };
   } catch {
     return {
@@ -73,56 +74,50 @@ export default async function AutomationsPage({
   const automations = await listAutomations(getDb(), user.id);
 
   return (
-    <div className="flex flex-col gap-8">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Automations</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+    <div className="flex flex-col gap-10">
+      <header>
+        <h1 className="font-display text-4xl tracking-tight sm:text-5xl">
+          Automations
+        </h1>
+        <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
           Describe a workflow in plain English, test it on recent data, then let
           it run on new events.
         </p>
-      </div>
-
-      <Card size="sm">
-        <CardHeader>
-          <CardTitle className="text-sm">How the trust modes work</CardTitle>
-          <CardDescription className="text-xs">
-            <span className="font-medium text-foreground">Suggest</span> only
-            logs what it would do ·{" "}
-            <span className="font-medium text-foreground">Ask first</span> waits
-            for your approval on the Approvals page ·{" "}
-            <span className="font-medium text-foreground">Auto</span> does it
-            immediately. Every action is logged and can be undone.
-          </CardDescription>
-        </CardHeader>
-      </Card>
+        <p className="mt-4 max-w-2xl border-l border-hairline pl-3 text-xs leading-relaxed text-muted-foreground">
+          <span className="text-foreground">Suggest</span> logs what it would
+          do. <span className="text-foreground">Ask first</span> waits for your
+          approval. <span className="text-foreground">Auto</span> does it
+          immediately. Every action is logged and can be undone.
+        </p>
+      </header>
 
       <NewAutomationForm key={prompt} initialText={prompt} />
 
-      <section className="flex flex-col gap-3">
-        <div className="flex items-baseline justify-between gap-2">
-          <h2 className="text-sm font-medium text-muted-foreground">
+      <section className="flex flex-col gap-4">
+        <div className="flex items-baseline justify-between gap-2 border-b border-hairline pb-2">
+          <h2 className="font-display text-2xl tracking-tight">
             Your automations
           </h2>
           {automations.length > 0 ? (
-            <span className="text-xs text-muted-foreground">
+            <span className="font-mono text-[11px] tabular text-muted-foreground">
               {automations.length} total
             </span>
           ) : null}
         </div>
 
         {automations.length === 0 ? (
-          <Card>
-            <CardHeader>
-              <CardTitle>No automations yet</CardTitle>
-              <CardDescription>
-                Start with a sentence like &ldquo;Star emails from recruiters
-                about interviews&rdquo;. You can see every step and test it on
-                recent data before turning it on.
-              </CardDescription>
-            </CardHeader>
-          </Card>
+          <div className="flex flex-col gap-2 py-2">
+            <p className="text-sm">
+              No automations yet. Start with a sentence like &ldquo;Star emails
+              from recruiters about interviews&rdquo;.
+            </p>
+            <p className="text-xs text-muted-foreground">
+              You can see every step and test it on recent data before turning
+              it on.
+            </p>
+          </div>
         ) : (
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col">
             {automations.map((automation) => {
               const view = viewAutomation(automation.compiledRule, registry);
               return (
@@ -136,6 +131,7 @@ export default async function AutomationsPage({
                   triggerTitle={view.triggerTitle}
                   triggerType={view.triggerType}
                   stepCount={view.stepCount}
+                  steps={view.steps}
                 />
               );
             })}

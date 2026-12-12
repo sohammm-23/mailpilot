@@ -23,6 +23,7 @@ export function SignOutButton() {
       size="sm"
       onClick={handleSignOut}
       disabled={isPending}
+      className="link-underline h-11 w-fit px-0 text-xs text-muted-foreground hover:bg-transparent hover:text-foreground"
     >
       {isPending ? "Signing out…" : "Sign out"}
     </Button>

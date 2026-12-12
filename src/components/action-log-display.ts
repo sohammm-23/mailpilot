@@ -40,7 +40,7 @@ export function emailLabel(
   if (email) {
     const from = text(email.from) || text(email.fromAddress);
     const subject = text(email.subject);
-    if (from && subject) return `${from} — ${subject}`;
+    if (from && subject) return `${from} · ${subject}`;
     if (subject) return subject;
     if (from) return from;
   }
@@ -48,7 +48,7 @@ export function emailLabel(
   const fallbackFrom = text(fallback?.from);
   const fallbackSubject = text(fallback?.subject);
   if (fallbackFrom && fallbackSubject) {
-    return `${fallbackFrom} — ${fallbackSubject}`;
+    return `${fallbackFrom} · ${fallbackSubject}`;
   }
   if (fallbackSubject) return fallbackSubject;
   if (fallbackFrom) return fallbackFrom;

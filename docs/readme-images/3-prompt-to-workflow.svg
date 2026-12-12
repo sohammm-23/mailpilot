@@ -35,31 +35,31 @@
 <text x="84" y="418" class="prompt" clip-path="url(#c3)">ping me.</text>
 <circle cx="472" cy="450" r="18" fill="none" stroke="#E3DDD0" stroke-width="1.5"/>
 <rect x="467" y="439" width="10" height="15" rx="5" fill="none" stroke="#6B665C" stroke-width="2"/><path d="M463 449 a9 9 0 0 0 18 0 M472 458 v4" fill="none" stroke="#6B665C" stroke-width="2" stroke-linecap="round"/>
-<g><rect x="504" y="432" width="52" height="36" rx="10" fill="#1B1A17"><animate attributeName="fill" values="#1B1A17;#1B1A17;#E8590C;#1B1A17;#1B1A17" keyTimes="0;0.300;0.320;0.360;1" dur="12.0s" repeatCount="indefinite"/></rect><path d="M522 450 h16 m-6 -6 l6 6 l-6 6" fill="none" stroke="#FFFDF8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g><rect x="504" y="432" width="52" height="36" rx="10" fill="#1B1A17"><animate attributeName="fill" values="#1B1A17;#1B1A17;#5A7A9A;#1B1A17;#1B1A17" keyTimes="0;0.300;0.320;0.360;1" dur="12.0s" repeatCount="indefinite"/></rect><path d="M522 450 h16 m-6 -6 l6 6 l-6 6" fill="none" stroke="#FFFDF8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g>
 <path d="M600 340 H660" stroke="#6B665C" stroke-width="2" stroke-dasharray="4 6" fill="none"/><path d="M654 334 l8 6 l-8 6" stroke="#6B665C" stroke-width="2" fill="none"/>
-<path d="M720 196 V508" stroke="#E8590C" stroke-width="7" stroke-linecap="round" fill="none" stroke-dasharray="312" stroke-dashoffset="312"><animate attributeName="stroke-dashoffset" values="312;312;0;0;312" keyTimes="0;0.317;0.517;0.95;1" dur="12.0s" repeatCount="indefinite"/></path>
+<path d="M720 196 V508" stroke="#5A7A9A" stroke-width="7" stroke-linecap="round" fill="none" stroke-dasharray="312" stroke-dashoffset="312"><animate attributeName="stroke-dashoffset" values="312;312;0;0;312" keyTimes="0;0.317;0.517;0.95;1" dur="12.0s" repeatCount="indefinite"/></path>
 <g opacity="0"><animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.317;0.347;0.95;1" dur="12.0s" repeatCount="indefinite"/>
-<circle cx="720" cy="196" r="13" fill="#E8590C"/>
+<circle cx="720" cy="196" r="13" fill="#5A7A9A"/>
 <text x="754" y="194" class="big">SMS contains “debited”</text>
 <text x="754" y="213" class="mono">ios.message_received</text>
 </g>
 <g opacity="0"><animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.383;0.413;0.95;1" dur="12.0s" repeatCount="indefinite"/>
-<circle cx="720" cy="300" r="10" fill="#FFFDF8" stroke="#E8590C" stroke-width="4"/>
+<circle cx="720" cy="300" r="10" fill="#FFFDF8" stroke="#5A7A9A" stroke-width="4"/>
 <text x="754" y="298" class="big">Read amount, merchant, category</text>
 <text x="754" y="317" class="mono">ai.extract</text>
-<rect x="754" y="326" width="99" height="20" rx="4" fill="#FFFDF8" stroke="#E3DDD0"/><text x="760" y="340" class="tag" fill="#E8590C">{{s1.amount}}</text>
+<rect x="754" y="326" width="99" height="20" rx="4" fill="#FFFDF8" stroke="#E3DDD0"/><text x="760" y="340" class="tag" fill="#5A7A9A">{{s1.amount}}</text>
 </g>
 <g opacity="0"><animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.450;0.480;0.95;1" dur="12.0s" repeatCount="indefinite"/>
-<circle cx="720" cy="404" r="11" fill="#E8590C"/>
+<circle cx="720" cy="404" r="11" fill="#5A7A9A"/>
 <text x="754" y="402" class="big">Add a row to “Expenses”</text>
 <text x="754" y="421" class="mono">sheets.append_row</text>
-<rect x="754" y="430" width="146" height="20" rx="4" fill="#FFFDF8" stroke="#E3DDD0"/><text x="760" y="444" class="tag" fill="#E8590C">₹349 · Swiggy · Food</text>
+<rect x="754" y="430" width="146" height="20" rx="4" fill="#FFFDF8" stroke="#E3DDD0"/><text x="760" y="444" class="tag" fill="#5A7A9A">₹349 · Swiggy · Food</text>
 </g>
 <g opacity="0"><animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.517;0.547;0.95;1" dur="12.0s" repeatCount="indefinite"/>
-<circle cx="720" cy="508" r="13" fill="#E8590C"/>
+<circle cx="720" cy="508" r="13" fill="#5A7A9A"/>
 <text x="754" y="506" class="big">Notify my iPhone</text>
 <text x="754" y="525" class="mono">push.notify</text>
-<rect x="754" y="534" width="106" height="20" rx="4" fill="#FFFDF8" stroke="#E3DDD0"/><text x="760" y="548" class="tag" fill="#E8590C">Expense logged</text>
+<rect x="754" y="534" width="106" height="20" rx="4" fill="#FFFDF8" stroke="#E3DDD0"/><text x="760" y="548" class="tag" fill="#5A7A9A">Expense logged</text>
 </g>
 <text x="56" y="670" class="mono">Suggest mode first: it logs what it would do. Switch to Auto when you trust it.</text>
 </svg>

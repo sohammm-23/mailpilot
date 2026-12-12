@@ -3,13 +3,7 @@ import Link from "next/link";
 import { CategoryBars } from "@/components/spending/category-bars";
 import { DailyTrend } from "@/components/spending/daily-trend";
 import { MonthPicker } from "@/components/spending/month-picker";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { buttonVariants } from "@/components/ui/button";
 import { GoogleNotConnectedError } from "@/lib/google/oauth";
 import { createGoogleServices } from "@/lib/integrations/google-services";
 import { readSheetLink } from "@/lib/integrations/sheets/store";
@@ -42,44 +36,45 @@ function firstParam(value: string | string[] | undefined): string {
   return value ?? "";
 }
 
-function StartCard() {
+function StartSection() {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Start tracking your spending</CardTitle>
-        <CardDescription>
-          mailpilot keeps an <span className="font-medium text-foreground">Expenses</span>{" "}
-          spreadsheet with Date, Merchant, Category, Amount, Currency, Source and
-          Note columns. It is created automatically the first time an automation
-          logs an expense.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        <ol className="flex list-decimal flex-col gap-2 pl-5 text-sm text-muted-foreground">
-          <li>Turn on the expense automation so bank messages become rows.</li>
-          <li>Connect iPhone Shortcuts so bank SMS reach mailpilot.</li>
-          <li>Come back here — this page reads the Expenses sheet by name.</li>
-        </ol>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <Link
-            href={`/automations?prompt=${encodeURIComponent(START_PROMPT)}`}
-            className="inline-flex min-h-10 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            Create the expense automation
-          </Link>
-          <Link
-            href="/settings/iphone"
-            className="inline-flex min-h-10 items-center justify-center rounded-md border border-border px-4 text-sm font-medium transition-colors hover:bg-muted"
-          >
-            Set up iPhone Shortcuts
-          </Link>
-        </div>
-        <p className="text-xs text-muted-foreground">
-          Privacy: mailpilot uses Google&apos;s drive.file permission, so it can
-          only see spreadsheets it created itself.
-        </p>
-      </CardContent>
-    </Card>
+    <section className="flex max-w-2xl flex-col gap-4">
+      <h2 className="font-display text-2xl tracking-tight">
+        Start tracking your spending
+      </h2>
+      <p className="text-sm leading-relaxed text-muted-foreground">
+        mailpilot keeps an{" "}
+        <span className="font-medium text-foreground">Expenses</span> spreadsheet
+        with Date, Merchant, Category, Amount, Currency, Source and Note columns.
+        It is created the first time an automation logs an expense.
+      </p>
+      <ol className="flex list-decimal flex-col gap-2 pl-5 text-sm text-muted-foreground">
+        <li>Turn on the expense automation so bank messages become rows.</li>
+        <li>Connect iPhone Shortcuts so bank SMS reach mailpilot.</li>
+        <li>Come back here. This page reads the Expenses sheet by name.</li>
+      </ol>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Link
+          href={`/automations?prompt=${encodeURIComponent(START_PROMPT)}`}
+          className={buttonVariants({ className: "h-11 px-4" })}
+        >
+          Create the expense automation
+        </Link>
+        <Link
+          href="/settings/iphone"
+          className={buttonVariants({
+            variant: "outline",
+            className: "h-11 px-4",
+          })}
+        >
+          Set up iPhone Shortcuts
+        </Link>
+      </div>
+      <p className="border-l border-hairline pl-3 text-xs leading-relaxed text-muted-foreground">
+        Privacy: mailpilot uses Google&apos;s drive.file permission, so it can
+        only see spreadsheets it created itself.
+      </p>
+    </section>
   );
 }
 
@@ -95,15 +90,17 @@ export default async function SpendingPage({ searchParams }: SpendingPageProps) 
   const link = await readSheetLink(user.id, EXPENSE_SHEET);
   if (!link) {
     return (
-      <div className="flex flex-col gap-6">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Spending</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+      <div className="flex flex-col gap-10">
+        <header>
+          <h1 className="font-display text-4xl tracking-tight sm:text-5xl">
+            Spending
+          </h1>
+          <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
             Monthly totals, categories and top merchants from your Expenses
             sheet.
           </p>
-        </div>
-        <StartCard />
+        </header>
+        <StartSection />
       </div>
     );
   }
@@ -115,23 +112,20 @@ export default async function SpendingPage({ searchParams }: SpendingPageProps) 
   } catch (error) {
     if (!(error instanceof GoogleNotConnectedError)) throw error;
     return (
-      <div className="flex flex-col gap-6">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Spending</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+      <div className="flex flex-col gap-10">
+        <header>
+          <h1 className="font-display text-4xl tracking-tight sm:text-5xl">
+            Spending
+          </h1>
+          <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
             Monthly totals, categories and top merchants from your Expenses
             sheet.
           </p>
-        </div>
-        <Card>
-          <CardHeader>
-            <CardTitle>Connect Google to see spending</CardTitle>
-            <CardDescription>
-              Your Expenses sheet exists, but this session has no Google
-              connection. Sign in with Google again from the home page.
-            </CardDescription>
-          </CardHeader>
-        </Card>
+        </header>
+        <p className="max-w-xl text-sm text-muted-foreground">
+          Your Expenses sheet exists, but this session has no Google connection.
+          Sign in with Google again from the home page.
+        </p>
       </div>
     );
   }
@@ -150,17 +144,19 @@ export default async function SpendingPage({ searchParams }: SpendingPageProps) 
 
   const changeClass =
     change.direction === "up"
-      ? "text-destructive"
+      ? "text-failed"
       : change.direction === "down"
-        ? "text-emerald-600"
+        ? "text-done"
         : "text-muted-foreground";
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div className="flex flex-col gap-10">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Spending</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <h1 className="font-display text-4xl tracking-tight sm:text-5xl">
+            Spending
+          </h1>
+          <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
             From your &ldquo;{EXPENSE_SHEET}&rdquo; sheet. Amounts are parsed
             from the Amount column.
           </p>
@@ -169,11 +165,11 @@ export default async function SpendingPage({ searchParams }: SpendingPageProps) 
           href={link.url}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex min-h-9 items-center justify-center rounded-md border border-border px-3 text-sm font-medium transition-colors hover:bg-muted"
+          className="link-underline w-fit font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground"
         >
           Open in Google Sheets ↗
         </Link>
-      </div>
+      </header>
 
       <MonthPicker
         month={month}
@@ -183,113 +179,104 @@ export default async function SpendingPage({ searchParams }: SpendingPageProps) 
         maxMonth={currentMonth}
       />
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Card size="sm">
-          <CardHeader>
-            <CardDescription>Total spent</CardDescription>
-            <CardTitle className="text-2xl tabular-nums">
-              {formatMoney(summary.total, summary.currency)}
-            </CardTitle>
-          </CardHeader>
-        </Card>
-        <Card size="sm">
-          <CardHeader>
-            <CardDescription>Transactions</CardDescription>
-            <CardTitle className="text-2xl tabular-nums">
+      <section
+        aria-label="Totals"
+        className="grid gap-6 border-y border-hairline py-7 sm:grid-cols-[1fr_auto] sm:items-end"
+      >
+        <div className="flex flex-col gap-1">
+          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+            Total spent
+          </span>
+          <p className="font-display text-6xl leading-none tracking-[-0.02em] text-signal tabular sm:text-7xl">
+            {formatMoney(summary.total, summary.currency)}
+          </p>
+        </div>
+        <dl className="grid grid-cols-2 gap-8 sm:text-right">
+          <div className="flex flex-col gap-1">
+            <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+              Transactions
+            </dt>
+            <dd className="font-display text-3xl leading-none tabular">
               {summary.count}
-            </CardTitle>
-          </CardHeader>
-        </Card>
-        <Card size="sm">
-          <CardHeader>
-            <CardDescription>Month over month</CardDescription>
-            <CardTitle className={`text-base tabular-nums ${changeClass}`}>
+            </dd>
+          </div>
+          <div className="flex flex-col gap-1">
+            <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+              Month over month
+            </dt>
+            <dd className={`font-mono text-sm tabular ${changeClass}`}>
               {changeText}
-            </CardTitle>
-          </CardHeader>
-        </Card>
-      </div>
+            </dd>
+          </div>
+        </dl>
+      </section>
 
       {summary.count === 0 ? (
-        <Card size="sm">
-          <CardHeader>
-            <CardTitle>No expenses logged for {summary.label}</CardTitle>
-            <CardDescription>
-              New rows appear as your automations run. Use the month selector to
-              look at another month.
-            </CardDescription>
-          </CardHeader>
-        </Card>
+        <p className="max-w-xl text-sm text-muted-foreground">
+          No expenses logged for {summary.label}. New rows appear as your
+          automations run. Use the month selector to look at another month.
+        </p>
       ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>By category</CardTitle>
-          <CardDescription>
+      <section className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-display text-2xl tracking-tight">By category</h2>
+          <p className="font-mono text-[11px] text-muted-foreground">
             {formatMoney(summary.total, summary.currency)} across{" "}
             {summary.byCategory.length}{" "}
-            {summary.byCategory.length === 1 ? "category" : "categories"}.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <CategoryBars items={summary.byCategory} currency={summary.currency} />
-        </CardContent>
-      </Card>
+            {summary.byCategory.length === 1 ? "category" : "categories"}
+          </p>
+        </div>
+        <CategoryBars items={summary.byCategory} currency={summary.currency} />
+      </section>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Top merchants</CardTitle>
-            <CardDescription>Where the money went this month.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {summary.topMerchants.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No merchants this month yet.
-              </p>
-            ) : (
-              <ol className="flex flex-col gap-2">
-                {summary.topMerchants.map((merchant, index) => (
-                  <li
-                    key={merchant.name}
-                    className="flex items-baseline justify-between gap-3 text-sm"
-                  >
-                    <span className="flex min-w-0 items-baseline gap-2">
-                      <span className="w-4 text-muted-foreground tabular-nums">
-                        {index + 1}.
-                      </span>
-                      <span className="truncate font-medium">
-                        {merchant.name}
-                      </span>
-                      <span className="shrink-0 text-xs text-muted-foreground">
-                        {merchant.count}×
-                      </span>
+      <div className="grid gap-10 lg:grid-cols-2">
+        <section className="flex flex-col gap-4">
+          <h2 className="font-display text-2xl tracking-tight">Top merchants</h2>
+          {summary.topMerchants.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No merchants this month yet.
+            </p>
+          ) : (
+            <ol className="flex flex-col">
+              {summary.topMerchants.map((merchant, index) => (
+                <li
+                  key={merchant.name}
+                  className="flex items-baseline justify-between gap-3 border-b border-hairline py-2.5 text-sm last:border-b-0"
+                >
+                  <span className="flex min-w-0 items-baseline gap-2">
+                    <span className="w-5 font-mono text-[10px] text-muted-foreground tabular">
+                      {String(index + 1).padStart(2, "0")}
                     </span>
-                    <span className="shrink-0 tabular-nums text-muted-foreground">
-                      {formatMoney(merchant.total, summary.currency)}
+                    <span className="truncate font-medium">
+                      {merchant.name}
                     </span>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </CardContent>
-        </Card>
+                    <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+                      {merchant.count}×
+                    </span>
+                  </span>
+                  <span className="shrink-0 font-mono text-xs tabular text-muted-foreground">
+                    {formatMoney(merchant.total, summary.currency)}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Daily trend</CardTitle>
-            <CardDescription>
-              Spending per day in {summary.label}.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <DailyTrend
-              daily={summary.daily}
-              maxDaily={summary.maxDaily}
-              currency={summary.currency}
-            />
-          </CardContent>
-        </Card>
+        <section className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-display text-2xl tracking-tight">Daily trend</h2>
+            <p className="font-mono text-[10px] text-muted-foreground">
+              {summary.label}
+            </p>
+          </div>
+          <DailyTrend
+            daily={summary.daily}
+            maxDaily={summary.maxDaily}
+            currency={summary.currency}
+          />
+        </section>
       </div>
     </div>
   );

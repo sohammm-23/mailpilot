@@ -28,6 +28,10 @@ export type MicButtonProps = {
   onSessionStart?: () => void;
   /** True from the tap until the transcript (or an error) is delivered. */
   onActivityChange?: (active: boolean) => void;
+  /** Button only, for placement inside a composer. Status goes to screen readers. */
+  embedded?: boolean;
+  /** Called whenever the visible error state changes. */
+  onError?: (message: string | null) => void;
 };
 
 type Status =
@@ -138,7 +142,7 @@ function recognitionErrorMessage(code: string): string {
     case "not-allowed":
       return "Microphone access was blocked. Allow the microphone for mailpilot in your browser settings.";
     case "no-speech":
-      return "No speech detected. Tap the mic and try again.";
+      return "Nothing was heard, so tap the mic and try again.";
     case "audio-capture":
       return "No microphone was found on this device.";
     case "network":
@@ -210,6 +214,8 @@ export function MicButton({
   className,
   onSessionStart,
   onActivityChange,
+  embedded = false,
+  onError,
 }: MicButtonProps) {
   const strategy = useSyncExternalStore(
     subscribeToStrategy,
@@ -237,12 +243,18 @@ export function MicButton({
   const onTranscriptRef = useRef(onTranscript);
   const onSessionStartRef = useRef(onSessionStart);
   const onActivityChangeRef = useRef(onActivityChange);
+  const onErrorRef = useRef(onError);
 
   useEffect(() => {
     onTranscriptRef.current = onTranscript;
     onSessionStartRef.current = onSessionStart;
     onActivityChangeRef.current = onActivityChange;
-  }, [onTranscript, onSessionStart, onActivityChange]);
+    onErrorRef.current = onError;
+  }, [onTranscript, onSessionStart, onActivityChange, onError]);
+
+  useEffect(() => {
+    onErrorRef.current?.(error);
+  }, [error]);
 
   function updateStatus(next: Status) {
     statusRef.current = next;
@@ -673,6 +685,43 @@ export function MicButton({
           ? "Waiting for microphone"
           : "Speak your automation";
 
+  if (embedded) {
+    return (
+      <div className={cn("flex flex-col", className)}>
+        <Button
+          type="button"
+          variant={active ? "default" : "outline"}
+          size="icon"
+          className={cn(
+            "size-11 shrink-0 rounded-md border-hairline bg-surface/95 text-foreground",
+            active && "border-signal bg-signal text-primary-foreground",
+          )}
+          aria-pressed={active}
+          aria-label={buttonLabel}
+          aria-busy={busy}
+          title={buttonLabel}
+          onClick={handleClick}
+          disabled={disabled || busy}
+        >
+          {busy ? (
+            <Loader2 className="animate-spin" />
+          ) : active ? (
+            <MicOff />
+          ) : (
+            <Mic />
+          )}
+        </Button>
+        <span
+          role={error ? "alert" : "status"}
+          aria-live={error ? "assertive" : "polite"}
+          className="sr-only"
+        >
+          {error ?? (status === "recording" ? `Recording ${elapsed} seconds` : statusLabel)}
+        </span>
+      </div>
+    );
+  }
+
   return (
     <div className={cn("flex flex-col gap-1", className)}>
       <div className="flex min-h-11 items-center gap-2">
@@ -716,7 +765,7 @@ export function MicButton({
               <>
                 Recording{" "}
                 {/* Keep the ticking counter out of the live region. */}
-                <span aria-hidden>{elapsed}s</span> — tap to stop
+                <span aria-hidden>{elapsed}s</span>. Tap to stop
               </>
             ) : (
               statusLabel

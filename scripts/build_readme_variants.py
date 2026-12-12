@@ -97,7 +97,7 @@ def build_metro(animated: bool) -> str:
     a(f'<rect x="{hx - 11}" y="{hy - 18}" width="22" height="36" rx="5" fill="none" stroke="{INK}" stroke-width="2.5"/>')
     a(f'<circle cx="{hx}" cy="{hy + 12}" r="2" fill="{INK}"/>')
     if animated:
-        a(f'<circle cx="{hx}" cy="{hy}" r="36" fill="none" stroke="#E8590C" stroke-width="3" opacity="0">'
+        a(f'<circle cx="{hx}" cy="{hy}" r="36" fill="none" stroke="#5A7A9A" stroke-width="3" opacity="0">'
           f'<animate attributeName="r" values="36;60" dur="1.6s" repeatCount="indefinite"/>'
           f'<animate attributeName="opacity" values="0.7;0" dur="1.6s" repeatCount="indefinite"/></circle>')
     a(f'<text x="{hx - 62}" y="{hy + 76}" class="hub">Your iPhone</text>')
@@ -141,7 +141,7 @@ def build_prompt() -> str:
       f'<path d="M{mx - 9} {my - 1} a9 9 0 0 0 18 0 M{mx} {my + 8} v4" fill="none" stroke="{MUTED}" stroke-width="2" stroke-linecap="round"/>')
     btn = (type_end + 0.4) / cycle
     a(f'<g><rect x="{cx + cw - 72}" y="{cy + ch - 58}" width="52" height="36" rx="10" fill="{INK}">'
-      f'<animate attributeName="fill" values="{INK};{INK};#E8590C;{INK};{INK}" keyTimes="0;{btn:.3f};{btn + 0.02:.3f};{btn + 0.06:.3f};1" dur="{cycle}s" repeatCount="indefinite"/></rect>'
+      f'<animate attributeName="fill" values="{INK};{INK};#5A7A9A;{INK};{INK}" keyTimes="0;{btn:.3f};{btn + 0.02:.3f};{btn + 0.06:.3f};1" dur="{cycle}s" repeatCount="indefinite"/></rect>'
       f'<path d="M{cx + cw - 54} {cy + ch - 40} h16 m-6 -6 l6 6 l-6 6" fill="none" stroke="{SURFACE}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g>')
 
     # arrow
@@ -159,7 +159,7 @@ def build_prompt() -> str:
     start = type_end + 0.6
     total_len = rgap * (len(steps) - 1)
     t_line0, t_line1 = start / cycle, (start + 2.4) / cycle
-    a(f'<path d="M{rx} {ry0} V{ry0 + total_len}" stroke="#E8590C" stroke-width="7" stroke-linecap="round" fill="none" '
+    a(f'<path d="M{rx} {ry0} V{ry0 + total_len}" stroke="#5A7A9A" stroke-width="7" stroke-linecap="round" fill="none" '
       f'stroke-dasharray="{total_len}" stroke-dashoffset="{total_len}">'
       f'<animate attributeName="stroke-dashoffset" values="{total_len};{total_len};0;0;{total_len}" keyTimes="0;{t_line0:.3f};{t_line1:.3f};0.95;1" dur="{cycle}s" repeatCount="indefinite"/></path>')
     for k, (label, typ, solid, tag) in enumerate(steps):
@@ -167,15 +167,15 @@ def build_prompt() -> str:
         t = (start + k * 0.8) / cycle
         a(f'<g opacity="0"><animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;{t:.3f};{t + 0.03:.3f};0.95;1" dur="{cycle}s" repeatCount="indefinite"/>')
         if solid:
-            a(f'<circle cx="{rx}" cy="{y}" r="{13 if k in (0, len(steps) - 1) else 11}" fill="#E8590C"/>')
+            a(f'<circle cx="{rx}" cy="{y}" r="{13 if k in (0, len(steps) - 1) else 11}" fill="#5A7A9A"/>')
         else:
-            a(f'<circle cx="{rx}" cy="{y}" r="10" fill="{SURFACE}" stroke="#E8590C" stroke-width="4"/>')
+            a(f'<circle cx="{rx}" cy="{y}" r="10" fill="{SURFACE}" stroke="#5A7A9A" stroke-width="4"/>')
         a(f'<text x="{rx + 34}" y="{y - 2}" class="big">{esc(label)}</text>')
         a(f'<text x="{rx + 34}" y="{y + 17}" class="mono">{esc(typ)}</text>')
         if tag:
             tw = 12 + len(tag) * 6.7
             a(f'<rect x="{rx + 34}" y="{y + 26}" width="{tw:.0f}" height="20" rx="4" fill="{SURFACE}" stroke="{RULE}"/>'
-              f'<text x="{rx + 40}" y="{y + 40}" class="tag" fill="#E8590C">{esc(tag)}</text>')
+              f'<text x="{rx + 40}" y="{y + 40}" class="tag" fill="#5A7A9A">{esc(tag)}</text>')
         a("</g>")
     a(f'<text x="56" y="{H - 30}" class="mono">Suggest mode first: it logs what it would do. Switch to Auto when you trust it.</text>')
     a("</svg>")

@@ -1,37 +1,38 @@
-import { Badge } from "@/components/ui/badge";
+import { cn } from "cn";
+
 import type { ActionStatus } from "@/lib/queries/activity";
 
-const STATUS_STYLES: Record<
+const STATUS: Record<
   ActionStatus,
-  { label: string; className: string }
+  { label: string; dot: string; text: string }
 > = {
-  done: {
-    label: "Done",
-    className: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
-  },
+  done: { label: "Done", dot: "bg-done", text: "text-done" },
   suggested: {
     label: "Suggested",
-    className: "bg-sky-500/10 text-sky-700 dark:text-sky-300",
+    dot: "bg-suggested",
+    text: "text-suggested",
   },
-  pending: {
-    label: "Pending",
-    className: "bg-amber-500/10 text-amber-700 dark:text-amber-300",
-  },
-  failed: {
-    label: "Failed",
-    className: "bg-destructive/10 text-destructive",
-  },
+  pending: { label: "Pending", dot: "bg-pending", text: "text-pending" },
+  failed: { label: "Failed", dot: "bg-failed", text: "text-failed" },
   undone: {
     label: "Undone",
-    className: "bg-muted text-muted-foreground",
+    dot: "bg-muted-foreground/50",
+    text: "text-muted-foreground",
   },
 };
 
+/** Status as a dot and a word, not a pill. */
 export function StatusBadge({ status }: { status: ActionStatus }) {
-  const style = STATUS_STYLES[status];
+  const style = STATUS[status];
   return (
-    <Badge variant="outline" className={style.className}>
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em]",
+        style.text,
+      )}
+    >
+      <span aria-hidden className={cn("size-1.5 rounded-full", style.dot)} />
       {style.label}
-    </Badge>
+    </span>
   );
 }

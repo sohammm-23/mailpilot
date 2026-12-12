@@ -12,7 +12,7 @@ PAPER, SURFACE, INK, MUTED, RULE = "#F6F3EC", "#FFFDF8", "#1B1A17", "#6B665C", "
 
 # name, color, stations [(label, type, solid)], push card (title, body) or end label
 LINES = [
-    ("Log every UPI payment", "#E8590C",
+    ("Log every UPI payment", "#5A7A9A",
      [("SMS says “debited”", "ios.message_received", True),
       ("Read amount, merchant", "ai.extract", False),
       ("Add row to “Expenses”", "sheets.append_row", True)],
@@ -22,7 +22,7 @@ LINES = [
       ("Find delivery date", "ai.extract", False),
       ("All-day calendar event", "calendar.create_event", True)],
      None),
-    ("Star interview invites", "#3E5C76",
+    ("Star interview invites", "#A8705A",
      [("Any new email", "gmail.new_email", True),
       ("“From a recruiter?”", "ai.classify → filter", False),
       ("Star it", "gmail.star", True)],

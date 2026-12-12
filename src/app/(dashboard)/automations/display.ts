@@ -139,7 +139,7 @@ function conditionText(conditions: Condition[]): string {
 }
 
 function valueSegments(value: Json): InputSegment[] {
-  if (value === null || value === undefined) return [textSegment("—")];
+  if (value === null || value === undefined) return [textSegment("none")];
 
   if (typeof value === "string") {
     return splitSegments(value);

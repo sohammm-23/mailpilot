@@ -1,7 +1,6 @@
 import { formatDateTime, formatRelativeTime } from "@/app/(dashboard)/_lib/format";
 import { emailLabel, describeStoredAction } from "@/components/action-log-display";
 import { ApprovalButtons } from "@/components/approvals/approval-buttons";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getDb } from "@/lib/db";
 import { listPendingApprovals } from "@/lib/queries/approvals";
 import { requireUser } from "@/lib/session";
@@ -35,69 +34,70 @@ export default async function ApprovalsPage() {
   const registry = getRegistry();
 
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Approvals</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Actions waiting for your yes/no before mailpilot touches your inbox.
+    <div className="flex flex-col gap-8">
+      <header>
+        <h1 className="font-display text-4xl tracking-tight sm:text-5xl">
+          Waiting for your approval
+        </h1>
+        <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
+          An automation in Ask first mode proposed these actions. Nothing has
+          changed yet.
         </p>
-      </div>
+      </header>
 
       {approvals.length === 0 ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Nothing waiting for you</CardTitle>
-            <p className="text-sm text-muted-foreground">
-              When an automation in &ldquo;Ask first&rdquo; mode matches an
-              email, the proposed action appears here.
-            </p>
-          </CardHeader>
-        </Card>
+        <p className="max-w-xl text-sm text-muted-foreground">
+          Nothing waiting. When an automation in Ask first mode matches an
+          email, its proposed action appears here.
+        </p>
       ) : (
-        <Card>
-          <CardContent className="divide-y divide-border/70 p-0">
-            {approvals.map((approval) => (
-              <div
-                key={approval.approvalId}
-                className="flex flex-col gap-3 p-4 first:pt-0 last:pb-0"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="flex flex-col gap-1">
-                    <p className="text-sm font-medium">
-                      {approvalActionLabel(approval, registry)}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {approval.automationName ?? "Deleted automation"}
-                      {approval.stepId ? ` · ${approval.stepId}` : ""}
-                    </p>
-                  </div>
-                  <time
-                    dateTime={approval.createdAt.toISOString()}
-                    title={formatDateTime(approval.createdAt)}
-                    className="text-xs text-muted-foreground"
-                  >
-                    {formatRelativeTime(approval.createdAt)}
-                  </time>
-                </div>
-
-                <p className="rounded-md border border-border/60 bg-muted/40 px-2.5 py-2 font-mono text-xs text-muted-foreground">
-                  {emailLabel(approval.params, approval.gmailId, {
-                    from: approval.emailFrom,
-                    subject: approval.emailSubject,
-                  })}
-                </p>
-
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="text-sm text-muted-foreground">
-                    <span className="font-medium text-foreground">Why: </span>
-                    {approval.reason}
+        <div className="flex flex-col">
+          {approvals.map((approval) => (
+            <article
+              key={approval.approvalId}
+              className="border-b border-hairline py-6 first:pt-0 last:border-b-0 last:pb-0"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex min-w-0 flex-col gap-1">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-pending">
+                    Proposed action
                   </p>
-                  <ApprovalButtons actionLogId={approval.actionLogId} />
+                  <p className="font-display text-xl leading-snug tracking-tight">
+                    {approvalActionLabel(approval, registry)}
+                  </p>
+                  <p className="font-mono text-[10px] text-muted-foreground">
+                    {approval.automationName ?? "Deleted automation"}
+                    {approval.stepId ? ` · ${approval.stepId}` : ""}
+                  </p>
                 </div>
+                <time
+                  dateTime={approval.createdAt.toISOString()}
+                  title={formatDateTime(approval.createdAt)}
+                  className="font-mono text-[10px] text-muted-foreground"
+                >
+                  {formatRelativeTime(approval.createdAt)}
+                </time>
               </div>
-            ))}
-          </CardContent>
-        </Card>
+
+              <p className="mt-4 border-l border-hairline pl-3 font-mono text-[11px] leading-relaxed text-muted-foreground">
+                {emailLabel(approval.params, approval.gmailId, {
+                  from: approval.emailFrom,
+                  subject: approval.emailSubject,
+                })}
+              </p>
+
+              <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-foreground">
+                    Why{" "}
+                  </span>
+                  {approval.reason}
+                </p>
+                <ApprovalButtons actionLogId={approval.actionLogId} />
+              </div>
+            </article>
+          ))}
+        </div>
       )}
     </div>
   );

@@ -4,7 +4,6 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
 export type PushDeviceView = {
@@ -302,9 +301,10 @@ export function PushSettings({ publicKey, devices }: Props) {
   if (unsupported) {
     return (
       <div className="flex flex-col gap-3">
-        <div className="flex items-center gap-2">
-          <Badge variant="outline">Unsupported</Badge>
-        </div>
+        <p className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-pending">
+          <span aria-hidden className="size-1.5 rounded-full bg-pending" />
+          Unsupported
+        </p>
         <p className="text-sm text-muted-foreground">
           This browser does not support Web Push. On iPhone, use Safari with iOS
           16.4 or later after adding mailpilot to the Home Screen.
@@ -316,7 +316,7 @@ export function PushSettings({ publicKey, devices }: Props) {
   return (
     <div className="flex flex-col gap-5">
       {!configured ? (
-        <p className="rounded-lg border border-border/70 bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+        <p className="border-l border-hairline pl-3 text-xs leading-relaxed text-muted-foreground">
           Push notifications are not configured on this server yet. Set{" "}
           <code className="font-mono">PUSH_VAPID_PUBLIC_KEY</code>,{" "}
           <code className="font-mono">PUSH_VAPID_PRIVATE_KEY</code> and{" "}
@@ -326,10 +326,10 @@ export function PushSettings({ publicKey, devices }: Props) {
       ) : null}
 
       {needsInstall ? (
-        <div className="flex flex-col gap-3 rounded-lg border border-border/70 bg-muted/40 p-4">
-          <div className="flex items-center gap-2">
-            <Badge variant="secondary">Add to Home Screen first</Badge>
-          </div>
+        <div className="flex flex-col gap-3 border-l-2 border-pending pl-4">
+          <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-pending">
+            Add to Home Screen first
+          </p>
           <p className="text-sm text-muted-foreground">
             On iPhone, Web Push only works in the installed app (iOS 16.4+).
           </p>
@@ -360,12 +360,16 @@ export function PushSettings({ publicKey, devices }: Props) {
         <div className="flex flex-wrap items-center gap-2">
           {subscribed ? (
             <>
-              <Badge variant="secondary">Enabled on this device</Badge>
+              <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-done">
+                <span aria-hidden className="size-1.5 rounded-full bg-done" />
+                Enabled on this device
+              </span>
               <Button
                 variant="outline"
                 size="sm"
                 onClick={disable}
                 disabled={busy !== null}
+                className="h-11 sm:h-7"
               >
                 {busy === "disable" ? "Disabling…" : "Disable on this device"}
               </Button>
@@ -374,6 +378,7 @@ export function PushSettings({ publicKey, devices }: Props) {
             <Button
               onClick={enable}
               disabled={busy !== null || !configured || needsInstall}
+              className="h-11 sm:h-9"
             >
               {busy === "enable" ? "Enabling…" : "Enable notifications"}
             </Button>
@@ -384,6 +389,7 @@ export function PushSettings({ publicKey, devices }: Props) {
             size="sm"
             onClick={sendTest}
             disabled={busy !== null || devices.length === 0}
+            className="h-11 sm:h-7"
           >
             {busy === "test" ? "Sending…" : "Send test notification"}
           </Button>
@@ -405,7 +411,7 @@ export function PushSettings({ publicKey, devices }: Props) {
             Home Screen on iPhone.
           </p>
         ) : (
-          <ul className="flex flex-col divide-y divide-border/70 rounded-lg border border-border/70">
+          <ul className="flex flex-col divide-y divide-hairline border-y border-hairline">
             {devices.map((device) => (
               <li
                 key={device.id}
@@ -417,7 +423,9 @@ export function PushSettings({ publicKey, devices }: Props) {
                       {deviceLabel(device.userAgent)}
                     </span>
                     {device.endpoint === currentEndpoint ? (
-                      <Badge variant="outline">This device</Badge>
+                      <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-signal">
+                        This device
+                      </span>
                     ) : null}
                   </div>
                   <p className="text-xs text-muted-foreground">
@@ -430,6 +438,7 @@ export function PushSettings({ publicKey, devices }: Props) {
                   size="sm"
                   onClick={() => removeDevice(device)}
                   disabled={busy !== null}
+                  className="h-11 sm:h-7"
                 >
                   Remove
                 </Button>

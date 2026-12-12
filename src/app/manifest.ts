@@ -10,13 +10,13 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "mailpilot",
     short_name: "mailpilot",
     description:
-      "Write automations in plain English. mailpilot runs them across your apps and logs every action.",
+      "Describe an automation in plain English. mailpilot runs it across your apps and logs every action.",
     start_url: "/automations",
     scope: "/",
     display: "standalone",
     orientation: "portrait",
-    background_color: "#ffffff",
-    theme_color: "#171717",
+    background_color: "#F6F3EC",
+    theme_color: "#F6F3EC",
     icons: [
       {
         src: "/icons/icon-192.png",

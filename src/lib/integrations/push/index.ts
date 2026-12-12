@@ -61,7 +61,7 @@ const PUSH_NOTIFY_INPUT_FIELDS: FieldSpec[] = [
     name: "url",
     type: "url",
     description:
-      "Where tapping the notification goes: a path on this site (/automations) or an https URL. Literal only — templates are rejected.",
+      "Where tapping the notification goes: a path on this site (/automations) or an https URL. Literal only. Templates are rejected.",
     required: false,
     literalOnly: true,
   },
@@ -107,7 +107,7 @@ export const pushNotifyAction: ActionDef<PushNotifyInput, PushNotifyOutput> = {
     if (result.sent === 0 && result.failed === 0) throw new NoPushDevicesError();
     if (result.sent === 0) {
       throw new Error(
-        `Could not deliver the notification to any of the ${result.failed} device(s) — check Settings → Notifications.`,
+        `Could not deliver the notification to any of the ${result.failed} device(s). Check Settings, then Notifications.`,
       );
     }
 
@@ -128,7 +128,7 @@ export const pushIntegration: Integration = {
   actions: [pushNotifyAction],
   limitations: [
     "Notifications go to devices where you enabled them in mailpilot; iPhone requires adding mailpilot to the Home Screen",
-    "Cannot send notifications to anyone else — only your own devices.",
+    "Cannot send notifications to anyone else. Only your own devices.",
     "A delivered notification cannot be edited or undone.",
   ],
 };

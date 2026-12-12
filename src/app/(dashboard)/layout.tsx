@@ -1,8 +1,13 @@
 import Link from "next/link";
 
-import { DashboardNav } from "@/components/dashboard-nav";
+import {
+  CommandMenuTrigger,
+  CommandPalette,
+} from "@/components/command-palette";
+import { DashboardNav, MobileTabBar } from "@/components/dashboard-nav";
 import { SignOutButton } from "@/components/sign-out-button";
 import { Toaster } from "@/components/ui/sonner";
+import { Wordmark } from "@/components/wordmark";
 import { getDb } from "@/lib/db";
 import { countPendingApprovals } from "@/lib/queries/approvals";
 import { requireUser } from "@/lib/session";
@@ -19,38 +24,60 @@ export default async function DashboardLayout({
   const pendingApprovals = await countPendingApprovals(getDb(), user.id);
 
   return (
-    <div className="flex min-h-full flex-1 flex-col bg-background">
-      <header className="sticky top-0 z-10 border-b border-border/70 bg-background/85 pt-[env(safe-area-inset-top)] backdrop-blur">
-        <div className="mx-auto flex h-14 w-full max-w-5xl items-center gap-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:gap-6 sm:pl-6 sm:pr-6">
-          <Link
-            href="/automations"
-            className="flex shrink-0 items-center gap-2 font-mono text-sm font-medium tracking-tight"
-          >
-            <span className="grid size-7 place-items-center rounded-md bg-primary text-sm text-primary-foreground">
-              ✈
-            </span>
-            mailpilot
-          </Link>
+    <div className="flex min-h-full flex-1 bg-background">
+      <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r border-hairline bg-sidebar px-3 py-6 md:flex">
+        <Link
+          href="/automations"
+          className="rounded-md px-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
+          aria-label="mailpilot home"
+        >
+          <Wordmark />
+        </Link>
 
-          <DashboardNav pendingApprovals={pendingApprovals} />
-
-          <div className="ml-auto flex min-w-0 items-center gap-2">
-            <span
-              className="hidden max-w-56 truncate text-sm text-muted-foreground sm:block"
-              title={user.email}
-            >
-              {user.email}
-            </span>
-            <SignOutButton />
-          </div>
+        <div className="mt-5">
+          <CommandMenuTrigger />
         </div>
-      </header>
 
-      <main className="mx-auto w-full max-w-5xl flex-1 pb-[calc(env(safe-area-inset-bottom)+2rem)] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-8 sm:pl-6 sm:pr-6">
-        {children}
-      </main>
+        <div className="mt-6">
+          <DashboardNav pendingApprovals={pendingApprovals} />
+        </div>
 
-      <Toaster position="bottom-right" richColors closeButton />
+        <div className="mt-auto flex flex-col gap-1 border-t border-hairline px-2 pt-4">
+          <p
+            className="truncate font-mono text-[11px] text-muted-foreground"
+            title={user.email}
+          >
+            {user.email}
+          </p>
+          <SignOutButton />
+        </div>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-20 border-b border-hairline bg-background pt-[env(safe-area-inset-top)] md:hidden">
+          <div className="flex h-14 items-center justify-between gap-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
+            <Link
+              href="/automations"
+              className="rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
+              aria-label="mailpilot home"
+            >
+              <Wordmark />
+            </Link>
+            <div className="flex items-center gap-1">
+              <CommandMenuTrigger variant="icon" />
+              <SignOutButton />
+            </div>
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-4xl flex-1 px-5 pb-[calc(env(safe-area-inset-bottom)+6.5rem)] pt-8 md:px-10 md:pb-16 md:pt-12">
+          {children}
+        </main>
+      </div>
+
+      <MobileTabBar pendingApprovals={pendingApprovals} />
+      <CommandPalette />
+      <Toaster position="top-center" closeButton />
     </div>
   );
 }

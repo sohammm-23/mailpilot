@@ -36,7 +36,12 @@ export function SignInButton() {
 
   return (
     <div className="flex flex-col items-start gap-2">
-      <Button size="lg" onClick={handleSignIn} disabled={isPending}>
+      <Button
+        size="lg"
+        onClick={handleSignIn}
+        disabled={isPending}
+        className="h-11 px-5"
+      >
         {isPending ? "Redirecting to Google…" : "Sign in with Google"}
       </Button>
       {error ? (

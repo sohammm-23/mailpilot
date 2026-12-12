@@ -8,7 +8,6 @@ import {
   removeLlmKeyAction,
   saveLlmSettingsAction,
 } from "@/app/(dashboard)/settings/actions";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,7 +23,7 @@ import type { LlmProvider } from "@/lib/queries/settings";
 type Provider = LlmProvider;
 
 const PROVIDER_ITEMS: Record<Provider, string> = {
-  default: "Default free AI",
+  default: "Default free model",
   gemini: "Gemini",
   openai: "OpenAI",
   anthropic: "Anthropic",
@@ -137,7 +136,7 @@ export function LlmSettingsForm({
           return;
         }
         setApiKey("");
-        toast.success("AI settings saved");
+        toast.success("Model settings saved");
         router.refresh();
       } catch {
         toast.error("Could not save your settings. Please try again.");
@@ -159,7 +158,7 @@ export function LlmSettingsForm({
         setModel("");
         setBaseUrl("");
         setApiKey("");
-        toast.success("Key removed — using the default free AI");
+        toast.success("Key removed. Using the default free model");
         router.refresh();
       } catch {
         toast.error("Could not remove the key. Please try again.");
@@ -194,8 +193,8 @@ export function LlmSettingsForm({
 
       {provider === "default" ? (
         <p className="text-sm text-muted-foreground">
-          mailpilot uses its shared free AI providers (Gemini Flash-Lite, then
-          Groq when the free quota runs out). No key needed.
+          mailpilot uses its shared free model providers (Gemini Flash-Lite,
+          then Groq when the free quota runs out). No key needed.
         </p>
       ) : (
         <>
@@ -219,14 +218,9 @@ export function LlmSettingsForm({
             <div className="flex flex-col gap-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Label htmlFor="llm-api-key">API key</Label>
-                <Badge
-                  variant={hasKeyForProvider ? "secondary" : "outline"}
-                  className={
-                    hasKeyForProvider ? undefined : "text-muted-foreground"
-                  }
-                >
+                <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
                   {hasKeyForProvider ? "A key is saved" : "No key saved"}
-                </Badge>
+                </span>
               </div>
               <Input
                 id="llm-api-key"
@@ -276,21 +270,22 @@ export function LlmSettingsForm({
       )}
 
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={busy}>
-          {isSaving ? "Saving…" : "Save AI settings"}
+        <Button type="submit" disabled={busy} className="h-11 sm:h-8">
+          {isSaving ? "Saving…" : "Save model settings"}
         </Button>
         <Button
           type="button"
           variant="outline"
           onClick={handleRemove}
           disabled={busy || (!hasApiKey && provider === "default")}
+          className="h-11 sm:h-8"
         >
           {isRemoving ? "Removing…" : "Remove my key"}
         </Button>
       </div>
 
-      <p className="rounded-lg border border-border/70 bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-        Privacy: the default free AI providers may use your data to improve
+      <p className="border-l border-hairline pl-3 text-xs leading-relaxed text-muted-foreground">
+        Privacy: the default free model providers may use your data to improve
         their models. Using your own key avoids that.
       </p>
     </form>

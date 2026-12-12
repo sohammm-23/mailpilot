@@ -326,7 +326,7 @@ export const scheduleIntegration: Integration = {
   actions: [],
   limitations: [
     "Fires at most once per minute, and only while the mailpilot worker is running.",
-    "The default time zone is UTC — set timeZone to your local zone for local times.",
+    "The default time zone is UTC. Set timeZone to your local zone for local times.",
     "There is no dry run for schedules: they only fire in the future.",
   ],
 };

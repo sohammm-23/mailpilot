@@ -29,10 +29,11 @@ export function UndoButton({ actionLogId }: { actionLogId: string }) {
   return (
     <Button
       type="button"
-      variant="outline"
+      variant="link"
       size="sm"
       onClick={handleUndo}
       disabled={isPending}
+      className="h-10 p-0 text-xs text-muted-foreground hover:text-foreground"
     >
       {isPending ? "Undoing…" : "Undo"}
     </Button>

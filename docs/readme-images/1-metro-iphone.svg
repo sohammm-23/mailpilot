@@ -26,20 +26,20 @@
 <text x="56" y="78" class="title">What you can build with mailpilot</text>
 <text x="58" y="110" class="sub">Write it in plain English. Each line is one automation, each stop is a step it runs.</text>
 <g transform="translate(60,142)"><circle cx="8" cy="0" r="7" fill="#FFFDF8" stroke="#1B1A17" stroke-width="3.5"/><text x="24" y="4" class="mono">AI / filter step</text><circle cx="160" cy="0" r="8" fill="#1B1A17"/><text x="176" y="4" class="mono">does something</text></g>
-<path id="p0" class="track" stroke="#E8590C" d="M110 214 H880 C960 214 960 363.0 1050 363.0"/>
+<path id="p0" class="track" stroke="#5A7A9A" d="M110 214 H880 C960 214 960 363.0 1050 363.0"/>
 <path id="p1" class="track" stroke="#2F6B3A" d="M110 314 H570"/>
-<path id="p2" class="track" stroke="#3E5C76" d="M110 414 H570"/>
+<path id="p2" class="track" stroke="#A8705A" d="M110 414 H570"/>
 <path id="p3" class="track" stroke="#B7791F" d="M110 514 H880 C960 514 960 441.0 1050 441.0"/>
 <path id="p4" class="track" stroke="#B42318" d="M110 614 H880 C960 614 960 519.0 1050 519.0"/>
 <path id="p5" class="track" stroke="#1B1A17" d="M110 714 H880 C960 714 960 597.0 1050 597.0"/>
 <text x="56" y="186" class="name">Log every UPI payment</text>
-<circle cx="110" cy="214" r="12" fill="#E8590C"/>
+<circle cx="110" cy="214" r="12" fill="#5A7A9A"/>
 <text x="94" y="244" class="lbl">SMS says “debited”</text>
 <text x="94" y="260" class="mono">ios.message_received</text>
-<circle cx="340" cy="214" r="9" fill="#FFFDF8" stroke="#E8590C" stroke-width="4"/>
+<circle cx="340" cy="214" r="9" fill="#FFFDF8" stroke="#5A7A9A" stroke-width="4"/>
 <text x="324" y="244" class="lbl">Read amount, merchant</text>
 <text x="324" y="260" class="mono">ai.extract</text>
-<circle cx="570" cy="214" r="10" fill="#E8590C"/>
+<circle cx="570" cy="214" r="10" fill="#5A7A9A"/>
 <text x="554" y="244" class="lbl">Add row to “Expenses”</text>
 <text x="554" y="260" class="mono">sheets.append_row</text>
 <text x="56" y="286" class="name">Never miss a delivery</text>
@@ -54,16 +54,16 @@
 <text x="594" y="327" class="mono">calendar.create_event</text>
 <circle cx="570" cy="314" r="12" fill="none" stroke="#2F6B3A" stroke-width="2" opacity="0"><animate attributeName="r" values="12;12;26;26" keyTimes="0;0.425;0.492;1" dur="12.0s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;0.8;0;0" keyTimes="0;0.425;0.429;0.492;1" dur="12.0s" repeatCount="indefinite"/></circle>
 <text x="56" y="386" class="name">Star interview invites</text>
-<circle cx="110" cy="414" r="12" fill="#3E5C76"/>
+<circle cx="110" cy="414" r="12" fill="#A8705A"/>
 <text x="94" y="444" class="lbl">Any new email</text>
 <text x="94" y="460" class="mono">gmail.new_email</text>
-<circle cx="340" cy="414" r="9" fill="#FFFDF8" stroke="#3E5C76" stroke-width="4"/>
+<circle cx="340" cy="414" r="9" fill="#FFFDF8" stroke="#A8705A" stroke-width="4"/>
 <text x="324" y="444" class="lbl">“From a recruiter?”</text>
 <text x="324" y="460" class="mono">ai.classify → filter</text>
-<circle cx="570" cy="414" r="12" fill="#3E5C76"/>
+<circle cx="570" cy="414" r="12" fill="#A8705A"/>
 <text x="594" y="411" class="lbl">Star it</text>
 <text x="594" y="427" class="mono">gmail.star</text>
-<circle cx="570" cy="414" r="12" fill="none" stroke="#3E5C76" stroke-width="2" opacity="0"><animate attributeName="r" values="12;12;26;26" keyTimes="0;0.500;0.567;1" dur="12.0s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;0.8;0;0" keyTimes="0;0.500;0.504;0.567;1" dur="12.0s" repeatCount="indefinite"/></circle>
+<circle cx="570" cy="414" r="12" fill="none" stroke="#A8705A" stroke-width="2" opacity="0"><animate attributeName="r" values="12;12;26;26" keyTimes="0;0.500;0.567;1" dur="12.0s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;0.8;0;0" keyTimes="0;0.500;0.504;0.567;1" dur="12.0s" repeatCount="indefinite"/></circle>
 <text x="56" y="486" class="name">Sunday night recap</text>
 <circle cx="110" cy="514" r="12" fill="#B7791F"/>
 <text x="94" y="544" class="lbl">Every Sunday, 8 pm</text>
@@ -85,9 +85,9 @@
 <circle cx="340" cy="714" r="9" fill="#FFFDF8" stroke="#1B1A17" stroke-width="4"/>
 <text x="324" y="744" class="lbl">One-line summary</text>
 <text x="324" y="760" class="mono">ai.summarize</text>
-<circle r="6" fill="#FFFDF8" stroke="#E8590C" stroke-width="3" opacity="0"><animateMotion dur="12.0s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;0.033;0.283;1" calcMode="linear"><mpath href="#p0"/></animateMotion><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.033;0.043;0.273;0.283;1" dur="12.0s" repeatCount="indefinite"/></circle>
+<circle r="6" fill="#FFFDF8" stroke="#5A7A9A" stroke-width="3" opacity="0"><animateMotion dur="12.0s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;0.033;0.283;1" calcMode="linear"><mpath href="#p0"/></animateMotion><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.033;0.043;0.273;0.283;1" dur="12.0s" repeatCount="indefinite"/></circle>
 <circle r="6" fill="#FFFDF8" stroke="#2F6B3A" stroke-width="3" opacity="0"><animateMotion dur="12.0s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;0.175;0.425;1" calcMode="linear"><mpath href="#p1"/></animateMotion><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.175;0.185;0.415;0.425;1" dur="12.0s" repeatCount="indefinite"/></circle>
-<circle r="6" fill="#FFFDF8" stroke="#3E5C76" stroke-width="3" opacity="0"><animateMotion dur="12.0s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;0.250;0.500;1" calcMode="linear"><mpath href="#p2"/></animateMotion><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.250;0.260;0.490;0.500;1" dur="12.0s" repeatCount="indefinite"/></circle>
+<circle r="6" fill="#FFFDF8" stroke="#A8705A" stroke-width="3" opacity="0"><animateMotion dur="12.0s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;0.250;0.500;1" calcMode="linear"><mpath href="#p2"/></animateMotion><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.250;0.260;0.490;0.500;1" dur="12.0s" repeatCount="indefinite"/></circle>
 <circle r="6" fill="#FFFDF8" stroke="#B7791F" stroke-width="3" opacity="0"><animateMotion dur="12.0s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;0.200;0.450;1" calcMode="linear"><mpath href="#p3"/></animateMotion><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.200;0.210;0.440;0.450;1" dur="12.0s" repeatCount="indefinite"/></circle>
 <circle r="6" fill="#FFFDF8" stroke="#B42318" stroke-width="3" opacity="0"><animateMotion dur="12.0s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;0.367;0.617;1" calcMode="linear"><mpath href="#p4"/></animateMotion><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.367;0.377;0.607;0.617;1" dur="12.0s" repeatCount="indefinite"/></circle>
 <circle r="6" fill="#FFFDF8" stroke="#1B1A17" stroke-width="3" opacity="0"><animateMotion dur="12.0s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;0.533;0.783;1" calcMode="linear"><mpath href="#p5"/></animateMotion><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.533;0.543;0.773;0.783;1" dur="12.0s" repeatCount="indefinite"/></circle>
@@ -96,7 +96,7 @@
 <rect x="1142.0" y="130" width="96" height="28" rx="14" fill="#1B1A17"/>
 <text x="1190.0" y="216" class="date" text-anchor="middle">Saturday 12 December</text>
 <text x="1190.0" y="294" class="clock" text-anchor="middle">9:41</text>
-<g opacity="0" filter="url(#lift)"><animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.283;0.313;0.94;1" dur="12.0s" repeatCount="indefinite"/><animateTransform attributeName="transform" type="translate" values="0 10;0 10;0 0;0 0" keyTimes="0;0.283;0.323;1" dur="12.0s" repeatCount="indefinite"/><rect x="1036" y="330" width="308" height="66" rx="18" fill="#FFFDF8" stroke="#E3DDD0"/><rect x="1048" y="344" width="38" height="38" rx="10" fill="#E8590C"/><circle cx="1067" cy="363" r="7" fill="none" stroke="#FFFDF8" stroke-width="3"/><text x="1098" y="358" class="ct">Expense logged</text><text x="1098" y="377" class="cb">₹349 at Swiggy · Food</text><text x="1330" y="356" class="cm" text-anchor="end">now</text></g>
+<g opacity="0" filter="url(#lift)"><animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.283;0.313;0.94;1" dur="12.0s" repeatCount="indefinite"/><animateTransform attributeName="transform" type="translate" values="0 10;0 10;0 0;0 0" keyTimes="0;0.283;0.323;1" dur="12.0s" repeatCount="indefinite"/><rect x="1036" y="330" width="308" height="66" rx="18" fill="#FFFDF8" stroke="#E3DDD0"/><rect x="1048" y="344" width="38" height="38" rx="10" fill="#5A7A9A"/><circle cx="1067" cy="363" r="7" fill="none" stroke="#FFFDF8" stroke-width="3"/><text x="1098" y="358" class="ct">Expense logged</text><text x="1098" y="377" class="cb">₹349 at Swiggy · Food</text><text x="1330" y="356" class="cm" text-anchor="end">now</text></g>
 <g opacity="0" filter="url(#lift)"><animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.450;0.480;0.94;1" dur="12.0s" repeatCount="indefinite"/><animateTransform attributeName="transform" type="translate" values="0 10;0 10;0 0;0 0" keyTimes="0;0.450;0.490;1" dur="12.0s" repeatCount="indefinite"/><rect x="1036" y="408" width="308" height="66" rx="18" fill="#FFFDF8" stroke="#E3DDD0"/><rect x="1048" y="422" width="38" height="38" rx="10" fill="#B7791F"/><circle cx="1067" cy="441" r="7" fill="none" stroke="#FFFDF8" stroke-width="3"/><text x="1098" y="436" class="ct">Your week</text><text x="1098" y="455" class="cb">6 meetings, 2 deadlines, 1 trip</text><text x="1330" y="434" class="cm" text-anchor="end">now</text></g>
 <g opacity="0" filter="url(#lift)"><animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.617;0.647;0.94;1" dur="12.0s" repeatCount="indefinite"/><animateTransform attributeName="transform" type="translate" values="0 10;0 10;0 0;0 0" keyTimes="0;0.617;0.657;1" dur="12.0s" repeatCount="indefinite"/><rect x="1036" y="486" width="308" height="66" rx="18" fill="#FFFDF8" stroke="#E3DDD0"/><rect x="1048" y="500" width="38" height="38" rx="10" fill="#B42318"/><circle cx="1067" cy="519" r="7" fill="none" stroke="#FFFDF8" stroke-width="3"/><text x="1098" y="514" class="ct">Nifty 50 down 3.1%</text><text x="1098" y="533" class="cb">25,120 · 2:14 pm</text><text x="1330" y="512" class="cm" text-anchor="end">now</text></g>
 <g opacity="0" filter="url(#lift)"><animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.783;0.813;0.94;1" dur="12.0s" repeatCount="indefinite"/><animateTransform attributeName="transform" type="translate" values="0 10;0 10;0 0;0 0" keyTimes="0;0.783;0.823;1" dur="12.0s" repeatCount="indefinite"/><rect x="1036" y="564" width="308" height="66" rx="18" fill="#FFFDF8" stroke="#E3DDD0"/><rect x="1048" y="578" width="38" height="38" rx="10" fill="#1B1A17"/><circle cx="1067" cy="597" r="7" fill="none" stroke="#FFFDF8" stroke-width="3"/><text x="1098" y="592" class="ct">New from Veritasium</text><text x="1098" y="611" class="cb">Why the Moon is drifting away</text><text x="1330" y="590" class="cm" text-anchor="end">now</text></g>
