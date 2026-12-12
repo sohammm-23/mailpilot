@@ -1,6 +1,5 @@
 # mailpilot
 
-> Working name. Free AI automations across your apps — written in plain English, built iPhone-first.
 
 <p align="center">
   <img src="docs/automations-map.svg" alt="Animated transit map: six example automations run as coloured lines; four end at an iPhone where notifications appear" width="100%">
