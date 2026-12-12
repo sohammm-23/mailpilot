@@ -1,36 +1,72 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# mailpilot
 
-## Getting Started
+> Working name. Free AI automations across your apps — written in plain English, built iPhone-first.
 
-First, run the development server:
+Type (or say) what you want:
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+- *"When I get a bank SMS saying debited, log it to my Expenses sheet and notify me"*
+- *"Put my Amazon delivery dates on my calendar"*
+- *"Star emails from recruiters about interviews"*
+- *"Every Sunday at 8pm send me a summary of my week"*
+- *"Summarize new videos from @veritasium and push them to me"*
+
+mailpilot compiles that into a multi-step **workflow**, lets you **test it on recent data**, then runs it
+automatically. Every side-effect is logged with a reason and can be **undone**.
+
+## Integrations
+
+| App | Triggers | Actions |
+|---|---|---|
+| **Gmail** | new email, search match, attachment, no reply after N days | star, label, archive, read/unread, draft reply (never sends), search |
+| **Google Calendar** | event starting soon, created, changed | create (incl. recurring/all-day), update, move, delete, find conflicts, list |
+| **Google Sheets / Drive** | new row | append/find/update rows, summaries, save files & attachments (`drive.file` scope only) |
+| **iPhone (Shortcuts)** | SMS/message, app opened/closed, arrive/leave, share sheet, NFC, Focus, home-screen button | reminder, on-device calendar event, notification, open URL, clipboard, speak |
+| **Push** (installable PWA) | — | notify your phone |
+| **Schedule** | cron, daily, weekly | — |
+| **YouTube / RSS / Reddit** | new video, new feed item | latest items for digests |
+| **AI steps** | — | extract fields, classify, summarize |
+
+Things that can't be done safely (sending email on its own, posting to Instagram/WhatsApp/X, reading other
+apps' notifications) are refused with a clear reason; multi-part requests build the possible part and say
+what was skipped.
+
+## How it works
+
+```
+English ──► compiler (2-stage: route → focused catalog) ──► validated workflow JSON
+                                                                │
+event sources ──► dispatch-event ──► run-workflow ──► steps (AI / filter / actions) ──► action log + undo
+(Gmail sync, iOS webhook, schedules, feed/calendar/sheet scanners)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- **Free by default:** Gemini Flash-Lite → Groq fallback. Users can bring their own key (Gemini, OpenAI,
+  Anthropic, Groq, OpenRouter, Ollama).
+- **Trust modes** per automation: *Suggest* (log only) · *Ask first* (approve each action) · *Auto*.
+- **Security:** email/SMS text is untrusted data — the LLM never chooses actions; fields like URLs, sheet
+  names and recipients must be literal (can't come from message text); OAuth tokens and user API keys are
+  encrypted at rest (AES-256-GCM); email bodies are never stored; SSRF-guarded feed fetcher; spreadsheet
+  formula-injection guard.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Stack
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Next.js 16 (App Router) · TypeScript · Tailwind + shadcn/ui · Postgres + Drizzle · pg-boss · Better Auth
+(Google) · Zod · Vitest (1,100+ tests).
 
-## Learn More
+## Run locally
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm install
+cp .env.example .env.local        # fill in values — see docs/GOOGLE_SETUP.md
+npm run db:migrate
+npx tsx scripts/generate-vapid.ts # web push keys (written to .env.local)
+npm run dev                       # web app on http://localhost:3000
+npm run worker                    # background jobs (sync, workflows, schedules, scanners)
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Useful scripts: `npm test`, `npm run typecheck`, `npx tsx scripts/eval-compiler.ts` (runs the 40-request
+coverage suite against the real LLM pool), `npx tsx scripts/prompt-size.ts`.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Status
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Early development. Google sign-in runs in OAuth **testing mode** (≤100 test users, re-consent every 7
+days). Progress: `docs/dashboard.html` · spec: `docs/PLAN.md`.
