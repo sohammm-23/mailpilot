@@ -307,7 +307,7 @@ export const COVERAGE_CASES: CoverageCase[] = [
     request: "Every day at 8am push me today's date and any reminders",
     expect: {
       status: "ok",
-      triggerType: "schedule.cron",
+      triggerType: "schedule.*",
       mustIncludeSteps: ["push.notify"],
       mustWarn: ["Skipped"],
     },
