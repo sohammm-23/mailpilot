@@ -107,11 +107,11 @@ describe("filter action execute", () => {
     const ctx = createTestContext();
     await expect(filterAction.execute({ passed: false }, ctx)).resolves.toEqual({
       output: { passed: false },
-      summary: "filter did not pass",
+      summary: "No match, nothing else ran",
     });
     await expect(filterAction.execute({ passed: true }, ctx)).resolves.toEqual({
       output: { passed: true },
-      summary: "filter passed",
+      summary: "Matched, continuing",
     });
   });
 });

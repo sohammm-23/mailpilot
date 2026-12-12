@@ -218,7 +218,7 @@ export const filterAction: ActionDef = {
     const passed = input.passed === true;
     return {
       output: { passed },
-      summary: passed ? "filter passed" : "filter did not pass",
+      summary: passed ? "Matched, continuing" : "No match, nothing else ran",
     };
   },
 };

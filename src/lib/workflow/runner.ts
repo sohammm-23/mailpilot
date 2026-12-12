@@ -309,10 +309,10 @@ async function executeSteps({
       const evaluation = evaluateFilter(parsed.data, scope);
       const result = await action.execute({ passed: evaluation.pass }, ctx);
       const output = result.output;
-      const reasons =
-        evaluation.reasons.length > 0
-          ? `: ${evaluation.reasons.join("; ")}`
-          : "";
+      // Technical condition traces ("{{s1.answer}} is_true → fail") stay out
+      // of the user-facing summary; the plain result is what people read.
+      const reasons = "";
+      void evaluation.reasons;
 
       state.stepOutputs[step.id] = output;
       state.steps.push({
