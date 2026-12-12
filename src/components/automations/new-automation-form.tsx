@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { SparklesIcon, WandSparklesIcon } from "lucide-react";
 import { toast } from "sonner";
 
@@ -17,6 +17,7 @@ import {
 } from "@/app/(dashboard)/automations/schema";
 import type { CompilePreview } from "@/app/(dashboard)/automations/display";
 import { WorkflowStepList } from "@/components/automations/workflow-step-list";
+import { MicButton } from "@/components/voice/mic-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -46,6 +47,7 @@ import {
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import type { DryRunResult } from "@/lib/pipeline/services";
+import { mergeTranscript } from "@/lib/voice/transcript";
 
 const MAX_LENGTH = MAX_AUTOMATION_TEXT_LENGTH;
 
@@ -94,6 +96,15 @@ export function NewAutomationForm({ initialText = "" }: { initialText?: string }
   const [mode, setMode] = useState<Mode>("suggest");
   const [dryRun, setDryRun] = useState<DryRunResult | null>(null);
   const [dryRunError, setDryRunError] = useState<string | null>(null);
+  const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
+  const [voiceActive, setVoiceActive] = useState(false);
+
+  const textRef = useRef(text);
+  const dictationRef = useRef<{ base: string } | null>(null);
+
+  useEffect(() => {
+    textRef.current = text;
+  }, [text]);
 
   const [isCompiling, startCompile] = useTransition();
   const [isTesting, startTest] = useTransition();
@@ -112,6 +123,40 @@ export function NewAutomationForm({ initialText = "" }: { initialText?: string }
     setText(value.slice(0, MAX_LENGTH));
     resetResult();
     setError(null);
+  }
+
+  /**
+   * Capture the prompt as it was before this voice session started, so
+   * interim updates replace the previous preview instead of stacking up.
+   */
+  function handleVoiceStart() {
+    dictationRef.current = { base: textRef.current };
+    setVoiceNotice(null);
+  }
+
+  function handleTranscript(
+    spoken: string,
+    opts: { final: boolean },
+  ) {
+    const chunk = spoken.trim();
+    if (!chunk) return;
+
+    const base = dictationRef.current?.base ?? textRef.current;
+    const merged = mergeTranscript(base, chunk, MAX_LENGTH);
+
+    textRef.current = merged.text;
+    setText(merged.text);
+    setVoiceNotice(
+      merged.truncated
+        ? `Transcript trimmed to fit ${MAX_LENGTH} characters.`
+        : null,
+    );
+    setError(null);
+    resetResult();
+
+    // After the final event the base is no longer needed: a new session
+    // captures a fresh base from the updated prompt.
+    if (opts.final) dictationRef.current = null;
   }
 
   function runCompile(source: string) {
@@ -212,7 +257,8 @@ export function NewAutomationForm({ initialText = "" }: { initialText?: string }
   }
 
   const remaining = MAX_LENGTH - text.length;
-  const busy = isCompiling || isTesting || isSaving;
+  const busy = isCompiling || isTesting || isSaving || voiceActive;
+  const micDisabled = isCompiling || isTesting || isSaving;
 
   return (
     <Card>
@@ -241,6 +287,17 @@ export function NewAutomationForm({ initialText = "" }: { initialText?: string }
             disabled={busy}
             aria-describedby="automation-text-count"
           />
+          <MicButton
+            onTranscript={handleTranscript}
+            onSessionStart={handleVoiceStart}
+            onActivityChange={setVoiceActive}
+            disabled={micDisabled}
+          />
+          {voiceNotice ? (
+            <p className="text-xs text-amber-600" role="status">
+              {voiceNotice}
+            </p>
+          ) : null}
           <div
             id="automation-text-count"
             className="flex justify-between gap-2 text-xs text-muted-foreground"
