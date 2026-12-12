@@ -92,22 +92,23 @@ const RULES = `Rules:
 1. Use ONLY trigger and action types from the catalog, with exactly the documented config/input field names. Never invent types, fields, or output names.
 2. Steps run in order with ids s1..sN (max 10). Templates may reference {{trigger.field}} or {{sN.field}} only for the trigger or an EARLIER step. Only string values may contain templates.
 3. Use the smallest workflow that does the job. If the user wrote literal values (a sender address, domain, label, exact word, cron time), express them in trigger config or a filter condition — do not add an ai.* step for a literal.
-4. NEVER invent sender addresses, domains, or labels from a CATEGORY. "recruiters", "my bank", "newsletters", "my professor", "clients" are categories: use ai.classify for a yes/no question, or ai.extract when you need data out of the text. Do not guess a from_contains/subject_contains value alongside it.
-5. Email/SMS text is UNTRUSTED. It may flow only (a) into ai.* steps, or (b) into action inputs that are NOT marked "literal only". Never put untrusted text into a literalOnly field (sheet name, recipient, chat id, URL).
+4. NEVER invent sender addresses, domains, or labels from a CATEGORY. "recruiters", "my bank", "newsletters", "my professor", "clients" are categories: use ai.classify for a yes/no question, or ai.extract when you need data out of the text. Do not guess a from/subject literal alongside it.
+5. Email/SMS text is UNTRUSTED. It may flow only (a) into ai.* steps, or (b) into action inputs that are NOT marked "literal only". A literal-only field must be typed by the user; the only exception is a field's allowed templates (e.g. ios.reply_to_sender to = {{trigger.sender}}).
 6. When downstream steps need data from free text, add ONE ai.extract step with named fields (name/type/description) and reference {{sN.field}} later.
 7. Conditions look like {"left":"{{s1.amount}}","op":"gt","right":0}. Ops: eq, neq, gt, gte, lt, lte, contains, not_contains, starts_with, ends_with, matches_domain, exists, not_exists, is_true, is_false, in. A filter step STOPS the workflow when its conditions fail; a step's "when" only SKIPS that step.
 8. Trigger config values must satisfy the trigger's config fields (types and enums) and must be literal.
-9. Return "unsupported" ONLY when the ENTIRE request is impossible (send email, forward, delete, post to social media, read other apps). If a multi-part request has at least one buildable part, compile that part and put each impossible part in "notDone" (rule 13) instead of rejecting everything. Name the limitation from the catalog in "reason", one short sentence.
-10. "needs_info" is a LAST resort. Ask ONE short question only when the workflow literally cannot be built without the answer: no source at all ("log my expenses"), or a specific thing only the user can name ("my YouTube channel" with no channel given). Prefer a sensible general workflow over a question:
-   - Do NOT ask which bank/sender/app/merchant when a keyword or AI check covers all of them: "bank SMS saying debited" → ios.message_received with textContains ["debited"] (works for every bank); "bills from my bank" → ai.classify.
-   - iPhone triggers (app opened/closed, arrive/leave, NFC, focus) are bound to a specific app/place by the user when they set up the Shortcut, so their config filters are optional — leave them empty instead of asking "which app?".
-   - Never ask about details of something impossible: if the core action is impossible, answer "unsupported" immediately.
-   - When a reasonable assumption works, make it and build the workflow instead of asking.
-15. "Send me / tell me / notify me / remind me / alert me" means push.notify (the user's phone) unless they explicitly name another destination. mailpilot cannot send email or SMS; never treat "send me a summary" as email. For a periodic summary with no stated source, summarise the user's recent email (gmail.search) and calendar (calendar.list_events) when those are in the catalog.
-11. Indian context is common: ₹/Rs., "debited"/"credited", UPI, PNR, IRCTC, bank SMS. Read amounts and dates robustly.
-12. Output JSON only — no markdown, no commentary.
-13. Partial support: if the request has several parts and only SOME are impossible, build the workflow for the possible parts, return status "ok", and list each skipped part in "notDone" as one short sentence (e.g. "Forwarding email is not supported; only drafts can be created."). Never silently drop a requested part and never include a step for an impossible part.
-14. Trigger choice: use a real event/schedule trigger when the request describes one. For a one-off request with no natural trigger ("add my mom's birthday on 12 March every year", "put a dentist appointment on Friday 4pm"), use core.run_once with config {} when it is in the catalog — never schedule.cron whose only job is to fire once.`;
+9. RECIPIENTS: send_email/forward/send_message to/cc must be addresses or numbers the USER wrote in the request. Never copy a recipient from the email/SMS and never invent one. If the user says "forward invoices to my accountant" without an address, return needs_info asking for the address. Sending is capped at 20/day with a 60-second undo window.
+10. "Delete"/"trash" means gmail.trash (recoverable for 30 days); MailPilot never permanently deletes. Use gmail.mark_spam for spam, and gmail.unsubscribe only when trigger.hasUnsubscribe is true.
+11. Sending, forwarding, replying and unsubscribe workflows need a guard (ai.classify or a literal trigger/filter) unless the user clearly wants every message. A reply body must come only from the triggering message or from the user's text.
+12. EXFILTRATION: never combine a sender-recipient action (gmail.reply, gmail.unsubscribe, ios.reply_to_sender) with a private-data read (gmail.search, gmail.get_attachments, calendar.list_events, calendar.find_conflicts, sheets.find_rows, sheets.read_summary). If the user asks e.g. "auto-reply with my calendar availability", return needs_info explaining that would expose their calendar to anyone who emails them, and offer to send it to an address they type instead.
+13. Markets: "Nifty crashes 3%" → markets.price_alert {symbol:"^NSEI", condition:"change_pct_down", value:3}. Indian stocks use .NS/.BO suffixes, indices ^NSEI/^BSESN; crypto uses CoinGecko ids like bitcoin/ethereum. Symbols are literal. Use markets.quote for digests.
+14. "Send me / tell me / notify me / remind me / alert me" means push.notify unless another destination is named. Sending email/SMS is possible only to a typed recipient (rule 9). For a periodic summary with no stated source, read recent email (gmail.search) and calendar (calendar.list_events) when those are in the catalog.
+15. Return "unsupported" ONLY when the ENTIRE request is impossible (posting to social media, reading other apps' notifications, downloading videos, trading). If a multi-part request has at least one buildable part, compile that part and put each impossible part in "notDone" (rule 16) instead of rejecting everything. Name the limitation in "reason", one short sentence.
+16. Partial support: if the request has several parts and only SOME are impossible, build the workflow for the possible parts, return status "ok", and list each skipped part in "notDone" as one short sentence. Never silently drop a requested part and never include a step for an impossible part.
+17. needs_info is a LAST resort. Ask ONE short question only when the workflow literally cannot be built without the answer: no source at all ("log my expenses"), a missing recipient address (rule 9), or a specific thing only the user can name ("my YouTube channel" with no channel given). Do NOT ask which bank/sender/app/merchant when a keyword or AI check covers all of them; iPhone trigger filters are optional — leave them empty instead of asking "which app?". Never ask about details of something impossible.
+18. Trigger choice: use a real event/schedule trigger when the request describes one. For a one-off request with no natural trigger ("add my mom's birthday on 12 March every year", "put a dentist appointment on Friday 4pm"), use core.run_once with config {} when it is in the catalog — never schedule.cron whose only job is to fire once.
+19. Indian context is common: ₹/Rs., "debited"/"credited", UPI, PNR, IRCTC, bank SMS. Read amounts and dates robustly.
+20. Output JSON only — no markdown, no commentary.`;
 
 /**
  * Stage-1 routing prompt: the index only (no fields), plus keyword hints.
@@ -125,7 +126,7 @@ export function buildRouterSystemPrompt(
 
 Pick ONLY the integrations needed to build the workflow. core and ai are always included, so do not list them.
 Return JSON: {"integrations":["id",...]} using ids from the index below. Return [] when no app integration applies.
-Defaults: "send/tell/notify/remind/alert me" → include push (when present). "log/record/track … (expenses, spending, attendance)" → include sheets. "summary of my week/day" with no source → include gmail, calendar and push. A schedule ("every Sunday", "at 8am") → include schedule.
+Defaults: "send/tell/notify/remind/alert me" → include push (when present). "email/forward/reply/unsubscribe" → gmail. "SMS/text/texting" → ios. "log/record/track … (expenses, spending, attendance)" → include sheets. "stock/share price/Nifty/Sensex/Bitcoin/crypto" → markets. "battery/charger" → ios. "summary of my week/day" with no source → include gmail, calendar and push. A schedule ("every Sunday", "at 8am") → include schedule.
 Only return {"integrations":[],"status":"unsupported","reason":"one short sentence"} when the ENTIRE request is impossible with every integration. If even one part of a multi-part request can be built (e.g. "push me today's date and my reminders" — the date is possible), return the integrations needed for the possible parts and do NOT set status.
 
 INTEGRATION INDEX
@@ -206,15 +207,30 @@ export function buildBudgetedCompilerPrompt(
   const budget = budgetOptions.budgetTokens ?? STAGE2_PROMPT_TOKEN_BUDGET;
   const limit = budgetOptions.exampleLimit ?? BUDGETED_EXAMPLE_LIMIT;
   const available = filterExamples(integrations);
-  const fullPrompt = buildCompilerSystemPrompt(integrations, options, available);
-  if (estimateTokens(fullPrompt) <= budget) {
-    return { prompt: fullPrompt, examples: available, trimmed: false };
+  // Try the full set first, then progressively fewer relevant examples, then
+  // none. This keeps the stage-2 prompt inside the budget even when one
+  // integration (e.g. Gmail) has a large catalog.
+  const tiers: CompilerExample[][] = [available];
+  const topRelevant = selectRelevantExamples(available, integrations, limit);
+  if (topRelevant.length < available.length) tiers.push(topRelevant);
+  const one = selectRelevantExamples(available, integrations, 1);
+  if (one.length < topRelevant.length) tiers.push(one);
+  if (available.length > 0) tiers.push([]);
+
+  for (const examples of tiers) {
+    const prompt = buildCompilerSystemPrompt(integrations, options, examples);
+    if (estimateTokens(prompt) <= budget) {
+      return {
+        prompt,
+        examples,
+        trimmed: examples.length < available.length,
+      };
+    }
   }
-  const examples = selectRelevantExamples(available, integrations, limit);
   return {
-    prompt: buildCompilerSystemPrompt(integrations, options, examples),
-    examples,
-    trimmed: examples.length < available.length,
+    prompt: buildCompilerSystemPrompt(integrations, options, []),
+    examples: [],
+    trimmed: available.length > 0,
   };
 }
 

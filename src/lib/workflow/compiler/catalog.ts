@@ -19,12 +19,14 @@ export const CATALOG_TOKEN_BUDGET = 3200;
 export const INDEX_TOKEN_BUDGET = 700;
 /** Longest field description kept in the detailed catalog. */
 export const FIELD_DESCRIPTION_LIMIT = 80;
+/** Longest trigger/action description kept in the detailed catalog. */
+export const DEF_DESCRIPTION_LIMIT = 160;
 /** Longest description kept in the routing index. */
 export const INDEX_DESCRIPTION_LIMIT = 90;
 
 const HEADER = [
   "INTEGRATION CATALOG — use ONLY these types and fields.",
-  'Field format: name:type (description; "?" = optional; "untrusted" = third-party text, safe only for ai.* steps or non-literalOnly inputs; "literal only" = never a {{template}}).',
+  'Field format: name:type (description; "?" = optional; "untrusted" = third-party text, safe only for ai.* steps or non-literalOnly inputs; "literal only" = must be typed by the user, never a {{template}} unless the field lists allowed templates).',
 ].join("\n");
 
 /**
@@ -33,7 +35,24 @@ const HEADER = [
  * without touching this table.
  */
 export const INTEGRATION_KEYWORD_HINTS: Record<string, readonly string[]> = {
-  gmail: ["email", "emails", "gmail", "inbox", "mail", "newsletter", "attachment"],
+  gmail: [
+    "email",
+    "emails",
+    "gmail",
+    "inbox",
+    "mail",
+    "newsletter",
+    "newsletters",
+    "attachment",
+    "forward",
+    "reply",
+    "send email",
+    "send an email",
+    "unsubscribe",
+    "delete email",
+    "delete emails",
+    "trash",
+  ],
   calendar: [
     "calendar",
     "meeting",
@@ -66,6 +85,9 @@ export const INTEGRATION_KEYWORD_HINTS: Record<string, readonly string[]> = {
   ],
   ios: [
     "sms",
+    "text",
+    "texts",
+    "texting",
     "text message",
     "message",
     "messages",
@@ -77,6 +99,27 @@ export const INTEGRATION_KEYWORD_HINTS: Record<string, readonly string[]> = {
     "credited",
     "otp",
     "pnr",
+    "battery",
+    "charger",
+    "charging",
+    "plug in",
+    "unplug",
+  ],
+  markets: [
+    "stock",
+    "stocks",
+    "share price",
+    "share prices",
+    "nifty",
+    "sensex",
+    "bitcoin",
+    "crypto",
+    "btc",
+    "nse",
+    "bse",
+    "market",
+    "markets",
+    "price alert",
   ],
   sheets: ["sheet", "sheets", "spreadsheet", "row", "rows", "expenses sheet"],
   youtube: ["youtube", "channel", "video", "videos"],
@@ -119,7 +162,11 @@ function renderField(field: FieldSpec, mode: "input" | "output"): string {
   }
   if (field.enum?.length) notes.push(`one of ${field.enum.join("|")}`);
   if (mode === "input" && field.literalOnly) {
-    notes.push("literal only — no {{templates}}");
+    notes.push(
+      field.allowedTemplates?.length
+        ? `literal only — only ${field.allowedTemplates.join(", ")} allowed`
+        : "literal only — no {{templates}}",
+    );
   }
   if (mode === "output" && field.untrusted) notes.push("untrusted");
   const base = `${field.name}${optional}:${field.type}`;
@@ -135,21 +182,31 @@ function renderFields(
     : fields.map((field) => renderField(field, mode)).join(", ");
 }
 
-function renderTrigger(trigger: TriggerDef): string {
+function fieldsSignature(fields: FieldSpec[]): string {
+  return fields
+    .map((field) => `${field.name}:${field.type}:${field.untrusted ? "u" : ""}`)
+    .join("|");
+}
+
+function renderTrigger(trigger: TriggerDef, outputsAlias?: string): string {
   const lines = [
-    `- ${trigger.type} — ${trigger.description}`,
+    `- ${trigger.type} — ${shortenText(trigger.description, DEF_DESCRIPTION_LIMIT)}`,
     `  config: ${renderFields(trigger.configFields, "input")}`,
-    `  outputs: ${renderFields(trigger.outputFields, "output")}`,
+    `  outputs: ${
+      outputsAlias ? `same as ${outputsAlias}` : renderFields(trigger.outputFields, "output")
+    }`,
   ];
   return lines.join("\n");
 }
 
-function renderAction(action: ActionDef): string {
+function renderAction(action: ActionDef, outputsAlias?: string): string {
   const sideEffect = action.sideEffect ? "yes" : "no";
   return [
-    `- ${action.type} — ${action.description} sideEffect: ${sideEffect}`,
+    `- ${action.type} — ${shortenText(action.description, DEF_DESCRIPTION_LIMIT)} sideEffect: ${sideEffect}`,
     `  input: ${renderFields(action.inputFields, "input")}`,
-    `  outputs: ${renderFields(action.outputFields, "output")}`,
+    `  outputs: ${
+      outputsAlias ? `same as ${outputsAlias}` : renderFields(action.outputFields, "output")
+    }`,
   ].join("\n");
 }
 
@@ -161,16 +218,34 @@ function renderIntegration(integration: Integration): string {
   if (integration.limitations?.length) {
     lines.push(`limits: ${integration.limitations.join("; ")}`);
   }
+  // Several triggers (and label actions) share identical output fields; render
+  // the first and alias the rest to keep the catalog small.
+  const seenOutputs = new Map<string, string>();
+  const withAlias = (fields: FieldSpec[], type: string): string | undefined => {
+    if (fields.length === 0) return undefined;
+    const signature = fieldsSignature(fields);
+    const alias = seenOutputs.get(signature);
+    if (!alias) seenOutputs.set(signature, type);
+    return alias;
+  };
   lines.push("triggers:");
   lines.push(
     integration.triggers.length > 0
-      ? integration.triggers.map(renderTrigger).join("\n")
+      ? integration.triggers
+          .map((trigger) =>
+            renderTrigger(trigger, withAlias(trigger.outputFields, trigger.type)),
+          )
+          .join("\n")
       : "- none",
   );
   lines.push("actions:");
   lines.push(
     integration.actions.length > 0
-      ? integration.actions.map(renderAction).join("\n")
+      ? integration.actions
+          .map((action) =>
+            renderAction(action, withAlias(action.outputFields, action.type)),
+          )
+          .join("\n")
       : "- none",
   );
   return lines.join("\n");

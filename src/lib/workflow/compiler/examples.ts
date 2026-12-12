@@ -6,8 +6,9 @@
  * so a prompt never teaches the model about an integration the user does not
  * have.
  *
- * The type/field names below mirror the planned gmail/calendar/ios/sheets/push/
- * schedule/youtube catalogs. Keep them in sync with src/lib/integrations/*.
+ * The type/field names below mirror the gmail/calendar/ios/sheets/push/
+ * schedule/youtube/markets catalogs. Keep them in sync with
+ * src/lib/integrations/*.
  */
 import type { Integration } from "@/lib/workflow/types";
 
@@ -321,9 +322,9 @@ export const COMPILER_EXAMPLES: CompilerExample[] = [
     ],
   }),
 
-  example("When I get an Amazon email, star it and forward it to my wife", {
+  example("When I get an Amazon email, star it and forward it to wife@example.com", {
     status: "ok",
-    name: "Star Amazon emails",
+    name: "Amazon star and forward",
     workflow: {
       version: 2,
       trigger: { type: "gmail.new_email", config: { from: "amazon.in" } },
@@ -333,23 +334,209 @@ export const COMPILER_EXAMPLES: CompilerExample[] = [
           type: "gmail.star",
           input: { gmailId: "{{trigger.gmailId}}" },
         },
+        {
+          id: "s2",
+          type: "gmail.forward",
+          input: {
+            gmailId: "{{trigger.gmailId}}",
+            to: ["wife@example.com"],
+            note: "Forwarding your Amazon email.",
+          },
+        },
       ],
     },
-    notDone: [
-      "Forwarding email to your wife is not supported; MailPilot can only create drafts.",
-    ],
   }),
 
   example("Forward invoices to my accountant", {
-    status: "unsupported",
-    reason:
-      "MailPilot cannot forward or send emails; Gmail actions can only star, label or archive messages (drafts only).",
+    status: "needs_info",
+    question:
+      "Which email address should I forward the invoices to? I can only send to an address you type here.",
   }),
 
   example("Post on Instagram when I upload to YouTube", {
     status: "unsupported",
     reason:
       "Posting to Instagram is not supported; MailPilot cannot publish to social networks.",
+  }),
+
+  example("Forward invoice emails to ca@example.com", {
+    status: "ok",
+    name: "Forward invoices",
+    workflow: {
+      version: 2,
+      trigger: { type: "gmail.new_email", config: {} },
+      steps: [
+        {
+          id: "s1",
+          type: "ai.classify",
+          input: {
+            text: "{{trigger.body}}",
+            question: "Is this email an invoice or bill?",
+          },
+        },
+        {
+          id: "s2",
+          type: "filter",
+          input: { all: [{ left: "{{s1.answer}}", op: "is_true" }] },
+        },
+        {
+          id: "s3",
+          type: "gmail.forward",
+          input: {
+            gmailId: "{{trigger.gmailId}}",
+            to: ["ca@example.com"],
+            note: "Invoice forwarded by MailPilot.",
+          },
+        },
+      ],
+    },
+  }),
+
+  example("Delete OTP emails after reading", {
+    status: "ok",
+    name: "Trash OTP emails",
+    workflow: {
+      version: 2,
+      trigger: { type: "gmail.new_email", config: {} },
+      steps: [
+        {
+          id: "s1",
+          type: "ai.classify",
+          input: {
+            text: "{{trigger.body}}",
+            question: "Is this a one-time password (OTP) email?",
+          },
+        },
+        {
+          id: "s2",
+          type: "filter",
+          input: { all: [{ left: "{{s1.answer}}", op: "is_true" }] },
+        },
+        {
+          id: "s3",
+          type: "gmail.trash",
+          input: { gmailId: "{{trigger.gmailId}}" },
+        },
+      ],
+    },
+  }),
+
+  example("Unsubscribe me from promotional newsletters", {
+    status: "ok",
+    name: "Unsubscribe newsletters",
+    workflow: {
+      version: 2,
+      trigger: { type: "gmail.new_email", config: {} },
+      steps: [
+        {
+          id: "s1",
+          type: "filter",
+          input: {
+            all: [{ left: "{{trigger.hasUnsubscribe}}", op: "is_true" }],
+          },
+        },
+        {
+          id: "s2",
+          type: "ai.classify",
+          input: {
+            text: "{{trigger.body}}",
+            question: "Is this a promotional newsletter or marketing email?",
+          },
+        },
+        {
+          id: "s3",
+          type: "filter",
+          input: { all: [{ left: "{{s2.answer}}", op: "is_true" }] },
+        },
+        {
+          id: "s4",
+          type: "gmail.unsubscribe",
+          input: { gmailId: "{{trigger.gmailId}}" },
+        },
+      ],
+    },
+  }),
+
+  example("Reply 'I'm driving' to anyone who texts me while driving", {
+    status: "ok",
+    name: "Driving auto-reply",
+    workflow: {
+      version: 2,
+      trigger: { type: "ios.message_received", config: {} },
+      steps: [
+        {
+          id: "s1",
+          type: "ios.reply_to_sender",
+          input: {
+            to: "{{trigger.sender}}",
+            text: "I'm driving right now — I'll reply when I stop.",
+          },
+        },
+      ],
+    },
+  }),
+
+  example("Alert me if Nifty falls 3% today", {
+    status: "ok",
+    name: "Nifty 3% alert",
+    workflow: {
+      version: 2,
+      trigger: {
+        type: "markets.price_alert",
+        config: { symbol: "^NSEI", condition: "change_pct_down", value: 3 },
+      },
+      steps: [
+        {
+          id: "s1",
+          type: "push.notify",
+          input: {
+            title: "Nifty is down 3%",
+            body: "Nifty is down {{trigger.changePct}}% at {{trigger.price}}.",
+          },
+        },
+      ],
+    },
+  }),
+
+  example("When battery drops below 20%, remind me to charge", {
+    status: "ok",
+    name: "Low battery reminder",
+    workflow: {
+      version: 2,
+      trigger: { type: "ios.battery_level", config: { below: 20 } },
+      steps: [
+        {
+          id: "s1",
+          type: "push.notify",
+          input: {
+            title: "Charge your phone",
+            body: "Battery is at {{trigger.level}}%. Plug in when you can.",
+          },
+        },
+      ],
+    },
+  }),
+
+  example("Text Mom 'I'll be late' when I leave the office", {
+    status: "ok",
+    name: "Leaving-office text",
+    workflow: {
+      version: 2,
+      trigger: { type: "ios.left", config: { place: "office" } },
+      steps: [
+        {
+          id: "s1",
+          type: "ios.send_message",
+          input: { to: "Mom", text: "I'll be late — leaving the office now." },
+        },
+      ],
+    },
+  }),
+
+  example("Auto-reply to emails with my free slots this week", {
+    status: "needs_info",
+    question:
+      "I won't auto-reply with your calendar — anyone who emails you could read your availability. I can send your free slots to an address you type instead. Which email address should I use?",
   }),
 
   example("Log my expenses", {

@@ -237,7 +237,12 @@ const gmail: Integration = {
   title: "Gmail",
   description: "Read and organize Gmail messages.",
   connection: "google",
-  limitations: ["cannot send email (drafts only)", "cannot delete messages"],
+  limitations: [
+    "sends only to addresses the user typed",
+    "20 emails per day",
+    "60-second undo window",
+    "trash is recoverable for 30 days; never permanently deletes",
+  ],
   triggers: [
     trigger({
       type: "gmail.new_email",
@@ -273,6 +278,16 @@ const gmail: Integration = {
         { name: "receivedAt", type: "datetime", description: "when it arrived" },
         { name: "labels", type: "string[]", description: "Gmail labels" },
         { name: "hasAttachment", type: "boolean", description: "has attachment" },
+        {
+          name: "hasUnsubscribe",
+          type: "boolean",
+          description: "message has a List-Unsubscribe header",
+        },
+        {
+          name: "sentByMailpilot",
+          type: "boolean",
+          description: "mailpilot sent this message",
+        },
       ],
     }),
   ],
@@ -332,6 +347,153 @@ const gmail: Integration = {
       ],
       sideEffect: true,
       undoable: true,
+    }),
+    action({
+      type: "gmail.send_email",
+      title: "Send email",
+      description: "Send an email to addresses the user typed.",
+      inputSchema: z.object({
+        to: z.array(z.string()),
+        cc: z.array(z.string()).optional(),
+        subject: z.string(),
+        body: z.string(),
+        sendAfterSeconds: z.number().optional(),
+      }),
+      inputFields: [
+        {
+          name: "to",
+          type: "string[]",
+          description: "recipient addresses the user typed",
+          literalOnly: true,
+          required: true,
+        },
+        {
+          name: "cc",
+          type: "string[]",
+          description: "Cc addresses the user typed",
+          literalOnly: true,
+          required: false,
+        },
+        { name: "subject", type: "string", description: "subject", required: true },
+        { name: "body", type: "string", description: "plain-text body", required: true },
+        {
+          name: "sendAfterSeconds",
+          type: "number",
+          description: "undo window in seconds",
+          required: false,
+        },
+      ],
+      outputFields: [
+        { name: "sent", type: "boolean", description: "sent" },
+        { name: "draftId", type: "string", description: "draft id" },
+      ],
+      sideEffect: true,
+      undoable: true,
+    }),
+    action({
+      type: "gmail.reply",
+      title: "Reply",
+      description: "Reply in the triggering email's thread.",
+      inputSchema: z.object({
+        gmailId: z.string(),
+        body: z.string(),
+        replyAll: z.boolean().optional(),
+        sendAfterSeconds: z.number().optional(),
+      }),
+      inputFields: [
+        {
+          name: "gmailId",
+          type: "string",
+          description: "Gmail message id",
+          required: true,
+        },
+        { name: "body", type: "string", description: "reply body", required: true },
+        {
+          name: "replyAll",
+          type: "boolean",
+          description: "reply to all participants",
+          required: false,
+        },
+        {
+          name: "sendAfterSeconds",
+          type: "number",
+          description: "undo window in seconds",
+          required: false,
+        },
+      ],
+      sideEffect: true,
+      undoable: true,
+    }),
+    action({
+      type: "gmail.forward",
+      title: "Forward",
+      description: "Forward a message to addresses the user typed.",
+      inputSchema: z.object({
+        gmailId: z.string(),
+        to: z.array(z.string()),
+        note: z.string().optional(),
+        includeAttachments: z.boolean().optional(),
+        sendAfterSeconds: z.number().optional(),
+      }),
+      inputFields: [
+        {
+          name: "gmailId",
+          type: "string",
+          description: "Gmail message id",
+          required: true,
+        },
+        {
+          name: "to",
+          type: "string[]",
+          description: "destination addresses the user typed",
+          literalOnly: true,
+          required: true,
+        },
+        { name: "note", type: "string", description: "optional note" },
+        {
+          name: "includeAttachments",
+          type: "boolean",
+          description: "re-attach the files",
+          required: false,
+        },
+      ],
+      sideEffect: true,
+      undoable: true,
+    }),
+    action({
+      type: "gmail.trash",
+      title: "Trash",
+      description: "Move a message to Trash.",
+      inputSchema: z.object({ gmailId: z.string() }),
+      inputFields: [
+        { name: "gmailId", type: "string", description: "Gmail message id", required: true },
+      ],
+      sideEffect: true,
+      undoable: true,
+    }),
+    action({
+      type: "gmail.mark_spam",
+      title: "Mark spam",
+      description: "Move a message to Spam.",
+      inputSchema: z.object({ gmailId: z.string() }),
+      inputFields: [
+        { name: "gmailId", type: "string", description: "Gmail message id", required: true },
+      ],
+      sideEffect: true,
+      undoable: true,
+    }),
+    action({
+      type: "gmail.unsubscribe",
+      title: "Unsubscribe",
+      description: "Unsubscribe using the message's List-Unsubscribe header.",
+      inputSchema: z.object({ gmailId: z.string() }),
+      inputFields: [
+        { name: "gmailId", type: "string", description: "Gmail message id", required: true },
+      ],
+      outputFields: [
+        { name: "method", type: "string", description: "one-click or email" },
+      ],
+      sideEffect: true,
     }),
   ],
 };
@@ -550,13 +712,198 @@ const ios: Integration = {
         { name: "receivedAt", type: "datetime", description: "received time" },
       ],
     }),
+    trigger({
+      type: "ios.battery_level",
+      title: "Battery level",
+      description: "Fires when the battery falls below or rises above a level.",
+      configSchema: z.object({
+        below: z.number().optional(),
+        above: z.number().optional(),
+      }),
+      configFields: [
+        {
+          name: "below",
+          type: "number",
+          description: "fire below this percentage",
+          required: false,
+        },
+        {
+          name: "above",
+          type: "number",
+          description: "fire above this percentage",
+          required: false,
+        },
+      ],
+      outputFields: [
+        { name: "level", type: "number", description: "battery percentage" },
+        { name: "charging", type: "boolean", description: "was charging" },
+        { name: "at", type: "datetime", description: "when it happened" },
+      ],
+    }),
+    trigger({
+      type: "ios.charger",
+      title: "Charger",
+      description: "Fires when the charger is connected or disconnected.",
+      configSchema: z.object({ connected: z.boolean() }),
+      configFields: [
+        {
+          name: "connected",
+          type: "boolean",
+          description: "true = connected, false = disconnected",
+          required: true,
+        },
+      ],
+      outputFields: [
+        { name: "connected", type: "boolean", description: "charger state" },
+        { name: "at", type: "datetime", description: "when it happened" },
+      ],
+    }),
+    trigger({
+      type: "ios.left",
+      title: "Left a place",
+      description: "Fires when the user leaves a place.",
+      configSchema: z.object({ place: z.string().optional() }),
+      configFields: [
+        {
+          name: "place",
+          type: "string",
+          description: "place name fragment",
+          required: false,
+        },
+      ],
+      outputFields: [
+        { name: "place", type: "string", description: "place name" },
+        { name: "at", type: "datetime", description: "when it happened" },
+      ],
+    }),
   ],
-  actions: [],
+  actions: [
+    action({
+      type: "ios.send_message",
+      title: "Send message",
+      description: "Queue a text message to a number or contact the user typed.",
+      inputSchema: z.object({ to: z.string(), text: z.string() }),
+      inputFields: [
+        {
+          name: "to",
+          type: "string",
+          description: "phone number or contact the user typed",
+          literalOnly: true,
+          required: true,
+        },
+        { name: "text", type: "string", description: "message body", required: true },
+      ],
+      sideEffect: true,
+    }),
+    action({
+      type: "ios.reply_to_sender",
+      title: "Reply to sender",
+      description: "Reply to the sender of the triggering SMS.",
+      inputSchema: z.object({ to: z.string(), text: z.string() }),
+      inputFields: [
+        {
+          name: "to",
+          type: "string",
+          description: "always the triggering sender",
+          literalOnly: true,
+          allowedTemplates: ["{{trigger.sender}}"],
+          required: true,
+        },
+        { name: "text", type: "string", description: "reply body", required: true },
+      ],
+      sideEffect: true,
+    }),
+  ],
 };
 
-/** All fixture integrations (8, with the v2 planned type names). */
+const markets: Integration = {
+  id: "markets",
+  title: "Markets",
+  description: "Watch stocks, indices and crypto, and read quotes.",
+  connection: "none",
+  limitations: ["quotes may be delayed", "no trading"],
+  triggers: [
+    trigger({
+      type: "markets.price_alert",
+      title: "Price alert",
+      description: "Fires when a price crosses a threshold.",
+      configSchema: z.object({
+        symbol: z.string(),
+        condition: z.enum([
+          "above",
+          "below",
+          "change_pct_up",
+          "change_pct_down",
+        ]),
+        value: z.number(),
+      }),
+      configFields: [
+        {
+          name: "symbol",
+          type: "string",
+          description: 'symbol, e.g. "^NSEI" or "bitcoin"',
+          literalOnly: true,
+          required: true,
+        },
+        {
+          name: "condition",
+          type: "string",
+          description: "what to compare",
+          enum: ["above", "below", "change_pct_up", "change_pct_down"],
+          required: true,
+        },
+        { name: "value", type: "number", description: "threshold", required: true },
+      ],
+      outputFields: [
+        { name: "symbol", type: "string", description: "instrument symbol" },
+        { name: "name", type: "string", description: "instrument name", untrusted: true },
+        { name: "price", type: "number", description: "quote price" },
+        { name: "currency", type: "string", description: "quote currency" },
+        { name: "changePct", type: "number", description: "day change percent" },
+        { name: "at", type: "datetime", description: "quote time" },
+      ],
+    }),
+  ],
+  actions: [
+    action({
+      type: "markets.quote",
+      title: "Get quote",
+      description: "Read a stock, index or crypto quote.",
+      inputSchema: z.object({ symbol: z.string() }),
+      inputFields: [
+        {
+          name: "symbol",
+          type: "string",
+          description: 'symbol, e.g. "^NSEI" or "bitcoin"',
+          literalOnly: true,
+          required: true,
+        },
+      ],
+      outputFields: [
+        { name: "price", type: "number", description: "quote price" },
+        { name: "currency", type: "string", description: "quote currency" },
+        { name: "changePct", type: "number", description: "day change percent" },
+        { name: "name", type: "string", description: "instrument name", untrusted: true },
+        { name: "at", type: "datetime", description: "quote time" },
+      ],
+    }),
+  ],
+};
+
+/** All fixture integrations (10, with the v2 planned type names). */
 export function fixtureIntegrations(): Integration[] {
-  return [core, ai, gmail, calendar, sheets, push, schedule, youtube, ios];
+  return [
+    core,
+    ai,
+    gmail,
+    calendar,
+    sheets,
+    push,
+    schedule,
+    youtube,
+    ios,
+    markets,
+  ];
 }
 
 /** 6 integrations × 8 actions, used only for the catalog token budget test. */

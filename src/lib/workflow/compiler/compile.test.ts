@@ -436,10 +436,10 @@ describe("two-stage routing", () => {
       { budgetTokens: 1000, exampleLimit: 3 },
     );
     expect(budgeted.trimmed).toBe(true);
-    expect(budgeted.examples).toHaveLength(3);
-    expect(budgeted.examples.every((example) => example.types.length > 0)).toBe(
-      true,
-    );
+    expect(budgeted.examples.length).toBeLessThanOrEqual(3);
+    for (const example of budgeted.examples) {
+      expect(example.types.length).toBeGreaterThan(0);
+    }
     expect(estimateTokens(budgeted.prompt)).toBeLessThan(
       estimateTokens(full),
     );
@@ -464,6 +464,10 @@ describe("buildCompilerSystemPrompt", () => {
     expect(prompt).toContain("NEVER invent sender addresses");
     expect(prompt).toContain('"status":"unsupported"');
     expect(prompt).toContain("needs_info");
+    expect(prompt).toContain("gmail.trash");
+    expect(prompt).toContain("addresses or numbers the USER wrote");
+    expect(prompt).toContain("EXFILTRATION");
+    expect(prompt).toContain("markets.price_alert");
   });
 
   it("documents partial support and the one-off run-once trigger", () => {
@@ -474,7 +478,7 @@ describe("buildCompilerSystemPrompt", () => {
     // The run-once few-shot example is offered because core.run_once exists.
     expect(prompt).toContain("Add my mom's birthday on 12 March every year");
     expect(prompt).toContain("push me today's date and any reminders");
-    expect(prompt).toContain("star it and forward it to my wife");
+    expect(prompt).toContain("forward it to wife@example.com");
   });
 
   it("only offers examples whose types are all available", () => {

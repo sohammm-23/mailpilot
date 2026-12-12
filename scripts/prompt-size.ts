@@ -5,6 +5,8 @@ const SAMPLE_REQUESTS = [
   "every morning at 8 send me today's meetings",
   "when my Amazon order email says delivered, notify me",
   "add IRCTC tickets to my calendar",
+  "alert me if Nifty falls 3% today",
+  "when battery drops below 20% remind me to charge",
 ];
 
 async function main() {
@@ -40,10 +42,15 @@ async function main() {
     timeZone: "Asia/Kolkata",
   });
   console.log(
-    "all integrations stage-2 prompt (budget guard):",
+    "all integrations stage-2 prompt (unrouted; budget guard):",
     estimateTokens(allBudgeted.prompt),
     `tokens; examples:${allBudgeted.examples.length}${allBudgeted.trimmed ? " (trimmed)" : ""}`,
   );
+  if (estimateTokens(allBudgeted.prompt) > 5500) {
+    console.log(
+      "  note: an all-integration selection cannot fit 5500 tokens; routing keeps real requests below it.",
+    );
+  }
 
   console.log("");
   console.log("stage-2 prompt per request (keyword hints only; stage 1 may add more):");

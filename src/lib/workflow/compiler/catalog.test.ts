@@ -29,7 +29,7 @@ describe("renderCatalog", () => {
 
   it("renders every integration with its title and limitations", () => {
     expect(catalog).toContain("### gmail — Gmail (connection: google)");
-    expect(catalog).toContain("limits: cannot send email (drafts only)");
+    expect(catalog).toContain("limits: sends only to addresses the user typed");
     expect(catalog).toContain("### schedule — Schedule (connection: none)");
   });
 
@@ -86,6 +86,8 @@ describe("renderIndex", () => {
     expect(index).toContain(
       "actions: gmail.star, gmail.add_label, gmail.archive",
     );
+    expect(index).toContain("gmail.forward");
+    expect(index).toContain("gmail.reply");
     expect(index).not.toContain("outputs:");
     expect(index).not.toContain("sideEffect:");
     expect(index).not.toContain("gmailId");
@@ -122,6 +124,21 @@ describe("matchIntegrationIds", () => {
     expect(matchIntegrationIds("gmail", ints)).toContain("gmail");
     expect(matchIntegrationIds("my YouTube channel", ints)).toContain("youtube");
     expect(matchIntegrationIds("an iPhone shortcut", ints)).toContain("ios");
+  });
+
+  it("routes the send, markets and battery families", () => {
+    expect(matchIntegrationIds("forward this email", ints)).toContain("gmail");
+    expect(matchIntegrationIds("reply to this email", ints)).toContain("gmail");
+    expect(matchIntegrationIds("unsubscribe me", ints)).toContain("gmail");
+    expect(matchIntegrationIds("delete email", ints)).toContain("gmail");
+    expect(matchIntegrationIds("alert me if Nifty falls 3%", ints)).toContain(
+      "markets",
+    );
+    expect(matchIntegrationIds("bitcoin price", ints)).toContain("markets");
+    expect(matchIntegrationIds("battery below 20", ints)).toContain("ios");
+    expect(matchIntegrationIds("when I plug in my charger", ints)).toContain(
+      "ios",
+    );
   });
 
   it("does not match inside longer words", () => {
@@ -184,5 +201,20 @@ describe("renderer trimming", () => {
       ]),
     ]);
     expect(text).toContain("category:string (category; one of Food|Travel|Bills)");
+  });
+
+  it("shows the allowed template for literal-only reply targets", () => {
+    const text = renderCatalog([
+      demoIntegration([
+        {
+          name: "to",
+          type: "string",
+          description: "reply target",
+          literalOnly: true,
+          allowedTemplates: ["{{trigger.sender}}"],
+        },
+      ]),
+    ]);
+    expect(text).toContain("literal only — only {{trigger.sender}} allowed");
   });
 });
