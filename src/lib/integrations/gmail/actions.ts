@@ -17,6 +17,15 @@ import type {
 } from "@/lib/workflow/types";
 
 import { googleServicesFrom } from "./shared";
+import { buildDraftReply } from "./reply";
+import { buildTextRaw } from "./mime";
+import { postOneClickUnsubscribe } from "./one-click";
+import { deliverEmail, enforceSendSafeguards, gmailSendingActions } from "./sending";
+import {
+  isOneClickPost,
+  parseMailtoUnsubscribe,
+  parseUnsubscribeLinks,
+} from "./unsubscribe";
 
 const USER_ID = "me";
 const IMPORTANT_LABEL_ID = "IMPORTANT";
@@ -410,60 +419,12 @@ export type CreateDraftReplyInput = z.infer<
   typeof createDraftReplyInputSchema
 >;
 
-export type DraftReply = {
-  /** base64url-encoded RFC 2822 message, ready for `drafts.create`. */
-  raw: string;
-  threadId: string;
-  to: string;
-  subject: string;
-};
-
-/** Strip CR/LF from a header value so untrusted text cannot inject headers. */
-function headerValue(value: string): string {
-  return value.replace(/[\r\n]+/g, " ").trim();
-}
-
 /**
- * Build a reply draft for `message`: correct recipients, `Re:` subject,
- * `In-Reply-To` / `References` headers, and the drafts.create wire shape.
+ * Re-exported for callers/tests that used the builder from this module. The
+ * `gmail.reply` action reuses the same builder with its reply-all option.
  */
-export function buildDraftReply(
-  message: gmail_v1.Schema$Message,
-  body: string,
-): DraftReply {
-  const from = getHeader(message, "reply-to") || getHeader(message, "from");
-  const originalSubject = getHeader(message, "subject");
-  const subject = /^re:/i.test(originalSubject.trim())
-    ? originalSubject.trim()
-    : `Re: ${originalSubject}`;
-  const messageId = getHeader(message, "message-id").trim();
-  const references = getHeader(message, "references").trim();
-
-  const headers = [
-    `To: ${headerValue(from)}`,
-    `Subject: ${headerValue(subject)}`,
-    "MIME-Version: 1.0",
-    'Content-Type: text/plain; charset="UTF-8"',
-    "Content-Transfer-Encoding: 8bit",
-  ];
-  if (messageId) {
-    headers.push(`In-Reply-To: ${headerValue(messageId)}`);
-    const fullReferences = references
-      ? `${references} ${messageId}`
-      : messageId;
-    headers.push(`References: ${headerValue(fullReferences)}`);
-  }
-
-  const normalizedBody = body.replace(/\r?\n/g, "\r\n");
-  const raw = `${headers.join("\r\n")}\r\n\r\n${normalizedBody}`;
-
-  return {
-    raw: Buffer.from(raw, "utf8").toString("base64url"),
-    threadId: message.threadId ?? "",
-    to: from,
-    subject,
-  };
-}
+export { buildDraftReply } from "./reply";
+export type { DraftReply } from "./reply";
 
 const draftOutputFields: FieldSpec[] = [
   { name: "draftId", type: "string", description: "Created Gmail draft id", required: true },
@@ -712,6 +673,162 @@ export const searchAction: ActionDef<
   },
 };
 
+// ---------------------------------------------------------------------------
+// trash / mark_spam / unsubscribe
+// ---------------------------------------------------------------------------
+
+export const trashAction: ActionDef<GmailIdInput, GmailIdOutput> = {
+  type: "gmail.trash",
+  title: "Move an email to Trash",
+  description:
+    "Moves a message to Gmail's Trash (recoverable for 30 days). Never permanently deletes anything. Undo moves it back out of Trash.",
+  inputSchema: gmailIdInputSchema,
+  inputFields: [gmailIdField],
+  outputFields: gmailIdOutputFields,
+  sideEffect: true,
+  undoable: true,
+  examples: ["trash newsletters after reading"],
+  async execute(input, ctx): Promise<StepResult<GmailIdOutput>> {
+    const { gmail } = await googleServicesFrom(ctx);
+    await gmail.users.messages.trash({ userId: USER_ID, id: input.gmailId });
+    return {
+      output: { gmailId: input.gmailId },
+      summary: "moved the email to Trash",
+      undoPayload: { gmailId: input.gmailId },
+    };
+  },
+  async undo(payload, ctx) {
+    const { gmail } = await googleServicesFrom(ctx);
+    await gmail.users.messages.untrash({
+      userId: USER_ID,
+      id: requiredGmailId(payload),
+    });
+  },
+};
+
+const SPAM_LABEL_ID = "SPAM";
+
+export const markSpamAction: ActionDef<GmailIdInput, GmailIdOutput> = {
+  type: "gmail.mark_spam",
+  title: "Mark an email as spam",
+  description:
+    "Moves a message to Spam (adds SPAM, removes INBOX). Undo restores the exact label set the message had before.",
+  inputSchema: gmailIdInputSchema,
+  inputFields: [gmailIdField],
+  outputFields: gmailIdOutputFields,
+  sideEffect: true,
+  undoable: true,
+  examples: ["mark obvious phishing as spam"],
+  async execute(input, ctx): Promise<StepResult<GmailIdOutput>> {
+    const { gmail } = await googleServicesFrom(ctx);
+    const previousLabelIds = await currentLabelIds(gmail, input.gmailId);
+    await modifyLabels(gmail, input.gmailId, {
+      add: [SPAM_LABEL_ID],
+      remove: [GMAIL_LABEL_IDS.INBOX],
+    });
+    return {
+      output: { gmailId: input.gmailId },
+      summary: "marked the email as spam",
+      undoPayload: { gmailId: input.gmailId, previousLabelIds },
+    };
+  },
+  async undo(payload, ctx) {
+    const { gmail } = await googleServicesFrom(ctx);
+    if (payload.noop === true) return;
+    const gmailId = requiredGmailId(payload);
+    const previous = stringArray(payload.previousLabelIds);
+    const current = await currentLabelIds(gmail, gmailId);
+    await modifyLabels(gmail, gmailId, {
+      add: previous.filter((id) => !current.includes(id)),
+      remove: current.filter((id) => !previous.includes(id)),
+    });
+  },
+};
+
+export const unsubscribeInputSchema = z.object({ gmailId: gmailIdSchema });
+export type UnsubscribeInput = z.infer<typeof unsubscribeInputSchema>;
+
+type UnsubscribeOutput = { gmailId: string; method: "one-click" | "email" };
+
+export const unsubscribeAction: ActionDef<
+  UnsubscribeInput,
+  UnsubscribeOutput
+> = {
+  type: "gmail.unsubscribe",
+  title: "Unsubscribe from a mailing list",
+  description:
+    "Uses the email's List-Unsubscribe header: an RFC 8058 one-click HTTPS POST, or a mailto: unsubscribe email. Never follows plain http. Not undoable.",
+  inputSchema: unsubscribeInputSchema,
+  inputFields: [gmailIdField],
+  outputFields: [
+    gmailIdField,
+    {
+      name: "method",
+      type: "string",
+      description: "`one-click` or `email`",
+      required: true,
+      enum: ["one-click", "email"],
+    },
+  ],
+  sideEffect: true,
+  undoable: false,
+  examples: ["unsubscribe from newsletters I never read"],
+  async execute(input, ctx): Promise<StepResult<UnsubscribeOutput>> {
+    const { gmail } = await googleServicesFrom(ctx);
+    const message = await getMessageResource(gmail, input.gmailId, "metadata", [
+      "List-Unsubscribe",
+      "List-Unsubscribe-Post",
+    ]);
+    const links = parseUnsubscribeLinks(getHeader(message, "list-unsubscribe"));
+    const oneClick = isOneClickPost(
+      getHeader(message, "list-unsubscribe-post"),
+    );
+
+    if (oneClick && links.https.length > 0) {
+      await postOneClickUnsubscribe(links.https[0]);
+      return {
+        output: { gmailId: input.gmailId, method: "one-click" },
+        summary: "sent a one-click unsubscribe request",
+      };
+    }
+
+    if (links.mailto.length > 0) {
+      const target = parseMailtoUnsubscribe(links.mailto[0]);
+      const address = z.email().safeParse(target.address);
+      if (!address.success) {
+        throw new Error("The List-Unsubscribe address is not a valid email");
+      }
+      await enforceSendSafeguards(ctx, [address.data]);
+      const raw = buildTextRaw({
+        to: [address.data],
+        subject: target.subject ?? "Unsubscribe",
+        body: target.body ?? "Please unsubscribe me from this mailing list.",
+      });
+      await deliverEmail({
+        gmail,
+        ctx,
+        raw,
+        to: [address.data],
+        recipientCount: 1,
+        sendAfterSeconds: 0,
+        description: "the unsubscribe email",
+      });
+      return {
+        output: { gmailId: input.gmailId, method: "email" },
+        summary: "sent an unsubscribe email",
+      };
+    }
+
+    if (links.http.length > 0) {
+      throw new Error(
+        "The unsubscribe link is not HTTPS; refusing to follow it",
+      );
+    }
+
+    throw new Error("This email has no unsubscribe link");
+  },
+};
+
 export const gmailActions: ActionDef[] = [
   starAction,
   unstarAction,
@@ -724,5 +841,9 @@ export const gmailActions: ActionDef[] = [
   markImportantAction,
   createDraftReplyAction,
   getAttachmentsAction,
+  ...gmailSendingActions,
+  trashAction,
+  markSpamAction,
+  unsubscribeAction,
   searchAction,
 ];

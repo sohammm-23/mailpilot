@@ -13,6 +13,7 @@
  * LLM rate-limit/provider errors are rethrown after persisting `next_step` at
  * the failing step, so pg-boss can retry and continue where the run stopped.
  */
+import { exfiltrationViolations } from "@/lib/workflow/exfil-guard";
 import { literalOnlyViolations } from "@/lib/workflow/literal-guard";
 import { createHash } from "node:crypto";
 
@@ -614,6 +615,25 @@ export async function runWorkflow(
   const clock = deps.clock ?? (() => new Date());
   const dryRun = params.dryRun === true;
   const expiresAt = new Date(clock().getTime() + RUN_EXPIRY_MS);
+
+  // Refuse workflows that could leak private data to a sender-chosen
+  // recipient, even if they were stored before this rule existed.
+  const exfil = exfiltrationViolations(params.workflow);
+  if (exfil.length > 0) {
+    return {
+      status: "failed",
+      steps: [
+        {
+          stepId: "guard",
+          type: "core.exfiltration_guard",
+          status: "failed",
+          summary: "Blocked for privacy",
+          output: null,
+          error: exfil.join(" "),
+        },
+      ],
+    };
+  }
 
   let state: RunState;
 

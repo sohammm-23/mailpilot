@@ -1,11 +1,8 @@
 import type { gmail_v1 } from "googleapis";
 
 import type { GoogleServices } from "@/lib/integrations/google-services";
-import {
-  getMessageResource,
-  listMessageAttachments,
-} from "@/lib/google/gmail";
-import { toEmailFacts } from "@/lib/google/parse-message";
+import { getMessageResource, listMessageAttachments } from "@/lib/google/gmail";
+import { getHeader, toEmailFacts } from "@/lib/google/parse-message";
 import type {
   FieldSpec,
   StepContext,
@@ -13,6 +10,18 @@ import type {
 } from "@/lib/workflow/types";
 
 const USER_ID = "me";
+
+/** Trigger types that fire for newly arrived mail (dispatch fans them out). */
+export const NEW_EMAIL_TRIGGER_TYPES = [
+  "gmail.new_email",
+  "gmail.new_email_matching_search",
+  "gmail.new_attachment",
+] as const;
+
+/** True for the new-mail trigger family (used by the loop guards). */
+export function isNewEmailTriggerType(type: string | undefined): boolean {
+  return (NEW_EMAIL_TRIGGER_TYPES as readonly string[]).includes(type ?? "");
+}
 
 /** Output of every Gmail trigger: one message, hydrated at run time. */
 export type GmailMessageOutput = {
@@ -32,6 +41,10 @@ export type GmailMessageOutput = {
   labels: string[];
   hasAttachment: boolean;
   attachmentNames: string[];
+  /** True when the message carries mailpilot's own `X-Mailpilot: 1` header. */
+  sentByMailpilot: boolean;
+  /** True when the message has a List-Unsubscribe header. */
+  hasUnsubscribe: boolean;
 };
 
 /** Shared output fields for all Gmail triggers (kept in sync with the type). */
@@ -55,6 +68,18 @@ export const GMAIL_MESSAGE_OUTPUT_FIELDS: FieldSpec[] = [
   { name: "labels", type: "string[]", description: "Label names on the message (not ids)", required: true },
   { name: "hasAttachment", type: "boolean", description: "True when any part has a filename", required: true },
   { name: "attachmentNames", type: "string[]", description: "Filenames of every attachment", required: true, untrusted: true },
+  {
+    name: "sentByMailpilot",
+    type: "boolean",
+    description: "True when mailpilot sent this message (X-Mailpilot header)",
+    required: true,
+  },
+  {
+    name: "hasUnsubscribe",
+    type: "boolean",
+    description: "True when the message has a List-Unsubscribe header",
+    required: true,
+  },
 ];
 
 /** Read the Google clients for this run. */
@@ -112,7 +137,16 @@ export async function toGmailMessageOutput(
     attachmentNames: listMessageAttachments(message).map(
       (attachment) => attachment.filename,
     ),
+    sentByMailpilot: isSentByMailpilot(message),
+    hasUnsubscribe: getHeader(message, "list-unsubscribe").trim().length > 0,
   };
+}
+
+/** Cheap check used by hydrate and the dispatcher's loop guard. */
+export function isSentByMailpilot(
+  message: gmail_v1.Schema$Message,
+): boolean {
+  return getHeader(message, "x-mailpilot").trim() === "1";
 }
 
 /** Fetch a message fresh and convert it to the trigger output shape. */

@@ -13,6 +13,8 @@ export const JOBS = {
   /** Event source → per-automation `run-workflow` jobs. */
   DISPATCH_EVENT: "dispatch-event",
   RUN_WORKFLOW: "run-workflow",
+  /** Delayed Gmail send: send a draft once its "unsend" window elapses. */
+  GMAIL_SEND_DRAFT: "gmail-send-draft",
   /** Periodic Gmail/Calendar scanners. */
   SCAN_EVENTS: "scan-events",
 } as const;

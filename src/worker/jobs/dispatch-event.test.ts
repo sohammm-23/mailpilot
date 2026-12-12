@@ -13,6 +13,7 @@ import { createRegistry } from "@/lib/workflow/registry";
 const prefilterMocks = vi.hoisted(() => ({
   matchesSearchQuery: vi.fn(),
   attachmentMatches: vi.fn(),
+  isMailpilotMessageEvent: vi.fn(),
 }));
 
 vi.mock("@/lib/integrations/gmail/triggers", async (importOriginal) => {
@@ -22,6 +23,7 @@ vi.mock("@/lib/integrations/gmail/triggers", async (importOriginal) => {
     ...actual,
     matchesSearchQuery: prefilterMocks.matchesSearchQuery,
     attachmentMatches: prefilterMocks.attachmentMatches,
+    isMailpilotMessageEvent: prefilterMocks.isMailpilotMessageEvent,
   };
 });
 
@@ -129,8 +131,10 @@ function deps(
 beforeEach(() => {
   prefilterMocks.matchesSearchQuery.mockReset();
   prefilterMocks.attachmentMatches.mockReset();
+  prefilterMocks.isMailpilotMessageEvent.mockReset();
   prefilterMocks.matchesSearchQuery.mockResolvedValue(true);
   prefilterMocks.attachmentMatches.mockResolvedValue(true);
+  prefilterMocks.isMailpilotMessageEvent.mockResolvedValue(false);
 });
 
 describe("dispatchEvent fan-out", () => {
@@ -203,6 +207,29 @@ describe("dispatchEvent fan-out", () => {
 
     expect(await dispatchEvent(EVENT, d)).toBe(0);
     expect(d.enqueueRun).not.toHaveBeenCalled();
+  });
+
+  it("ignores mail sent by mailpilot (X-Mailpilot loop guard)", async () => {
+    prefilterMocks.isMailpilotMessageEvent.mockResolvedValue(true);
+
+    const d = deps([
+      automation("a-email", "gmail.new_email", workflow("gmail.new_email")),
+      automation(
+        "a-search",
+        "gmail.new_email_matching_search",
+        workflow("gmail.new_email_matching_search", { query: "from:x" }),
+      ),
+      automation(
+        "a-attachment",
+        "gmail.new_attachment",
+        workflow("gmail.new_attachment"),
+      ),
+    ]);
+
+    expect(await dispatchEvent(EVENT, d)).toBe(0);
+    expect(d.enqueueRun).not.toHaveBeenCalled();
+    // The header is checked once per event, not once per automation.
+    expect(prefilterMocks.isMailpilotMessageEvent).toHaveBeenCalledTimes(1);
   });
 
   it("migrates a v1 automation whose trigger_type is still null", async () => {

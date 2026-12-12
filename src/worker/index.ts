@@ -11,6 +11,7 @@ import { registerDispatchEventJob } from "./jobs/dispatch-event";
 import { FEEDS_SCAN_JOB, registerFeedsScanJob } from "./jobs/feeds-scan";
 import { registerProcessMessageJob } from "./jobs/process-message";
 import { registerRunWorkflowJob } from "./jobs/run-workflow";
+import { registerGmailSendDraftJob } from "./jobs/gmail-send-draft";
 import { registerMarketsScanJob } from "./jobs/markets-scan";
 import { registerScannerJob } from "./jobs/scanners";
 import { registerSheetsScanJob } from "./jobs/sheets-scan";
@@ -73,6 +74,7 @@ async function main(): Promise<void> {
   await registerFeedsScanJob(boss);
   await registerSheetsScanJob(boss);
   await registerMarketsScanJob(boss);
+  await registerGmailSendDraftJob(boss);
   await registerPoller(boss);
 
   for (const name of PLACEHOLDER_JOBS) {

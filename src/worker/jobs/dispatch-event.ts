@@ -22,6 +22,7 @@ import {
 } from "../../lib/integrations/google-services";
 import {
   attachmentMatches,
+  isMailpilotMessageEvent,
   matchesSearchQuery,
 } from "../../lib/integrations/gmail/triggers";
 import { buildRunWorkflowSingletonKey, JOBS } from "../../lib/queue";
@@ -165,6 +166,7 @@ async function passesPrefilters(
   event: TriggerEvent,
   registry: WorkflowRegistry,
   getServices: () => Promise<GoogleServices>,
+  isMailpilot: () => Promise<boolean>,
   logger: DispatchLogger,
 ): Promise<boolean> {
   let trigger;
@@ -188,6 +190,17 @@ async function passesPrefilters(
   }
 
   if (trigger.matches && !trigger.matches(parsed.data, event)) return false;
+
+  // Loop guard: never start a new-email workflow from mailpilot's own output.
+  // The check is cached per event by the caller.
+  if (
+    (GMAIL_NEW_EMAIL_TRIGGER_TYPES as readonly string[]).includes(
+      triggerType,
+    ) &&
+    (await isMailpilot())
+  ) {
+    return false;
+  }
 
   if (triggerType === "gmail.new_email_matching_search") {
     const { gmail } = await getServices();
@@ -229,6 +242,15 @@ export async function dispatchEvent(
     return servicesPromise;
   };
 
+  // Computed at most once per event, only when a new-email trigger is checked.
+  let mailpilotPromise: Promise<boolean> | null = null;
+  const isMailpilot = (): Promise<boolean> => {
+    mailpilotPromise ??= getServices().then(({ gmail }) =>
+      isMailpilotMessageEvent(gmail, event),
+    );
+    return mailpilotPromise;
+  };
+
   let enqueued = 0;
   for (const automation of stored) {
     let triggerType: string;
@@ -255,6 +277,7 @@ export async function dispatchEvent(
         event,
         deps.registry,
         getServices,
+        isMailpilot,
         logger,
       );
       if (!keep) continue;

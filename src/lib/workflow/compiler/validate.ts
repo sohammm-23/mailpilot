@@ -12,6 +12,7 @@
  *   - each step input matches the action's inputSchema, with templates replaced
  *     by placeholders so non-string schemas still validate
  */
+import { exfiltrationViolations } from "@/lib/workflow/exfil-guard";
 import { literalValueAllowed } from "@/lib/workflow/literal-guard";
 import type { ZodError } from "zod";
 
@@ -377,6 +378,8 @@ export function validateWorkflow(
   if ((workflow.version as number) !== 2) {
     errors.push("workflow.version must be 2.");
   }
+
+  errors.push(...exfiltrationViolations(workflow));
 
   const trigger = triggers.get(workflow.trigger.type);
   if (!trigger) {

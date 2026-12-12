@@ -15,6 +15,7 @@ import {
   GMAIL_MESSAGE_OUTPUT_FIELDS,
   type GmailMessageOutput,
   gmailIdFromEvent,
+  isSentByMailpilot,
   loadGmailMessageOutput,
   googleServicesFrom,
   toGmailTriggerEvent,
@@ -28,6 +29,25 @@ const REPLY_LOOKBACK_DAYS = 60;
 const MAX_SENT_CANDIDATES = 100;
 const MAX_THREADS_CHECKED = 25;
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Loop guard precondition for the dispatcher: true when the message carries
+ * mailpilot's own `X-Mailpilot: 1` header and should be ignored by new-email
+ * triggers. Fetches metadata only (cheap); `hydrate` also exposes the flag on
+ * the trigger output as `sentByMailpilot`.
+ */
+export async function isMailpilotMessageEvent(
+  gmail: gmail_v1.Gmail,
+  event: TriggerEvent,
+): Promise<boolean> {
+  const message = await getMessageResource(
+    gmail,
+    gmailIdFromEvent(event),
+    "metadata",
+    ["X-Mailpilot"],
+  );
+  return isSentByMailpilot(message);
+}
 
 // ---------------------------------------------------------------------------
 // gmail.new_email

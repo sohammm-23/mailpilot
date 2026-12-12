@@ -11,6 +11,7 @@ import {
   attachmentTrigger,
   configToFilterConditions,
   findThreadsAwaitingReply,
+  isMailpilotMessageEvent,
   matchesSearchQuery,
   newEmailTrigger,
   noReplyTrigger,
@@ -128,6 +129,71 @@ describe("gmail.new_email hydrate", () => {
         contextWithGmail(gmail, NOW),
       ),
     ).rejects.toThrow(/gmailId/);
+  });
+
+  it("flags mailpilot's own sent mail via X-Mailpilot", async () => {
+    const messagesGet = vi.fn(async () => ({
+      data: messageFixture({
+        id: "m1",
+        headers: { From: "me@example.com", Subject: "Automated", "X-Mailpilot": "1" },
+      }),
+    }));
+    const { gmail } = asGmail({
+      messagesGet,
+      labelsList: vi.fn(async () => ({ data: { labels: [] } })),
+    });
+
+    const output = await newEmailTrigger.hydrate(
+      eventRef("m1"),
+      contextWithGmail(gmail, NOW),
+    );
+    expect(output.sentByMailpilot).toBe(true);
+    await expect(isMailpilotMessageEvent(gmail, eventRef("m1"))).resolves.toBe(
+      true,
+    );
+  });
+
+  it("does not flag ordinary inbound mail", async () => {
+    const messagesGet = vi.fn(async () => ({
+      data: messageFixture({ id: "m1", headers: { From: "jane@example.com" } }),
+    }));
+    const { gmail } = asGmail({
+      messagesGet,
+      labelsList: vi.fn(async () => ({ data: { labels: [] } })),
+    });
+
+    const output = await newEmailTrigger.hydrate(
+      eventRef("m1"),
+      contextWithGmail(gmail, NOW),
+    );
+    expect(output.sentByMailpilot).toBe(false);
+    await expect(isMailpilotMessageEvent(gmail, eventRef("m1"))).resolves.toBe(
+      false,
+    );
+  });
+
+  it("exposes hasUnsubscribe from the List-Unsubscribe header", async () => {
+    const headerMessage = messageFixture({
+      id: "m1",
+      headers: {
+        "List-Unsubscribe": "<https://lists.example.com/u>",
+      },
+    });
+    const plainMessage = messageFixture({ id: "m2", headers: {} });
+
+    const { gmail } = asGmail({
+      messagesGet: vi.fn(async ({ id }: { id: string }) => ({
+        data: id === "m1" ? headerMessage : plainMessage,
+      })),
+      labelsList: vi.fn(async () => ({ data: { labels: [] } })),
+    });
+
+    await expect(
+      newEmailTrigger.hydrate(eventRef("m1"), contextWithGmail(gmail, NOW)),
+    ).resolves.toMatchObject({ hasUnsubscribe: true });
+    await expect(
+      newEmailTrigger.hydrate(eventRef("m2"), contextWithGmail(gmail, NOW)),
+    ).resolves.toMatchObject({ hasUnsubscribe: false });
   });
 });
 

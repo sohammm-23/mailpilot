@@ -13,14 +13,14 @@ export const gmailIntegration: Integration = {
   id: "gmail",
   title: "Gmail",
   description:
-    "React to incoming email and organise messages: label, star, archive, search and draft replies.",
+    "React to incoming email and manage it: label, star, archive, search, draft, send, reply, forward, trash, mark spam and unsubscribe, with sending safeguards.",
   connection: "google",
   triggers: gmailTriggers,
   actions: gmailActions,
   limitations: [
-    "Cannot send email — only draft replies are supported.",
-    "Cannot delete or trash messages.",
-    "Cannot forward messages.",
-    "Cannot unsubscribe from mailing lists.",
+    "You can send email only to addresses you type (never addresses taken from an email).",
+    "At most 20 emails per day.",
+    "A 60-second undo window; after that a sent message cannot be undone.",
+    "Trash keeps deleted mail recoverable for 30 days; mailpilot never permanently deletes anything.",
   ],
 };
