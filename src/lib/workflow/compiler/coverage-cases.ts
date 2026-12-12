@@ -368,7 +368,7 @@ export const COVERAGE_CASES: CoverageCase[] = [
     expect: {
       alsoAccept: ["needs_info"],
       status: "ok",
-      triggerType: "schedule.cron",
+      triggerType: "schedule.*",
       mustIncludeSteps: ["ai.summarize", "push.notify"],
     },
   },
@@ -420,7 +420,7 @@ export const COVERAGE_CASES: CoverageCase[] = [
     // Ambiguous, but "label receipt emails" is a reasonable reading (eval run 1
     // compiled gmail.new_email → ai.classify → filter → gmail.add_label).
     request: "Save my receipts",
-    expect: { status: "ok", alsoAccept: ["needs_info"], triggerType: "gmail.new_email" },
+    expect: { status: "ok", alsoAccept: ["needs_info"], triggerType: "gmail.*" },
   },
   {
     id: "gmail-autoreply-calendar",

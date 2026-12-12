@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="700" viewBox="0 0 1240 700" role="img" aria-labelledby="t d">
+<title id="t">From a sentence to a workflow</title><desc id="d">A plain-English request is typed, then compiled into a four-step workflow shown as a route line.</desc>
+<defs>
+  <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#E3DDD0"/></pattern>
+  <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"/>
+    <feColorMatrix values="0 0 0 0 0.1  0 0 0 0 0.1  0 0 0 0 0.09  0 0 0 0.05 0"/></filter>
+  <filter id="lift" x="-10%" y="-20%" width="120%" height="160%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1B1A17" flood-opacity="0.10"/></filter>
+  <style>
+    .title { font: italic 46px "Instrument Serif", Georgia, "Times New Roman", serif; fill: #1B1A17; }
+    .sub { font: 16px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #6B665C; }
+    .name { font: 600 13.5px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1B1A17; }
+    .lbl { font: 13px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1B1A17; }
+    .big { font: 15px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1B1A17; }
+    .mono { font: 10.5px ui-monospace, "SF Mono", Menlo, Consolas, monospace; fill: #6B665C; }
+    .tag { font: 11px ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+    .hub { font: italic 26px "Instrument Serif", Georgia, serif; fill: #1B1A17; }
+    .prompt { font: italic 30px "Instrument Serif", Georgia, serif; fill: #1B1A17; }
+    .track { fill: none; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+</defs>
+<rect width="1240" height="700" fill="#F6F3EC"/>
+<rect x="40" y="150" width="1160" height="510" fill="url(#dots)"/>
+<rect width="1240" height="700" filter="url(#grain)"/>
+<text x="56" y="78" class="title">From a sentence to a workflow</text>
+<text x="58" y="110" class="sub">Type what you want. mailpilot turns it into steps you can test, then runs it for you.</text>
+<rect x="56" y="190" width="520" height="300" rx="18" fill="#FFFDF8" stroke="#E3DDD0" stroke-width="1.5" filter="url(#lift)"/>
+<text x="84" y="230" class="mono">NEW AUTOMATION</text>
+<clipPath id="c0"><rect x="82" y="254" height="44" width="0"><animate attributeName="width" values="0;0;470;470;0" keyTimes="0;0.017;0.083;0.95;1" dur="12.0s" repeatCount="indefinite"/></rect></clipPath>
+<text x="84" y="286" class="prompt" clip-path="url(#c0)">When a bank SMS says</text>
+<clipPath id="c1"><rect x="82" y="298" height="44" width="0"><animate attributeName="width" values="0;0;470;470;0" keyTimes="0;0.083;0.150;0.95;1" dur="12.0s" repeatCount="indefinite"/></rect></clipPath>
+<text x="84" y="330" class="prompt" clip-path="url(#c1)">“debited”, log it to my</text>
+<clipPath id="c2"><rect x="82" y="342" height="44" width="0"><animate attributeName="width" values="0;0;470;470;0" keyTimes="0;0.150;0.217;0.95;1" dur="12.0s" repeatCount="indefinite"/></rect></clipPath>
+<text x="84" y="374" class="prompt" clip-path="url(#c2)">Expenses sheet and</text>
+<clipPath id="c3"><rect x="82" y="386" height="44" width="0"><animate attributeName="width" values="0;0;470;470;0" keyTimes="0;0.217;0.283;0.95;1" dur="12.0s" repeatCount="indefinite"/></rect></clipPath>
+<text x="84" y="418" class="prompt" clip-path="url(#c3)">ping me.</text>
+<circle cx="472" cy="450" r="18" fill="none" stroke="#E3DDD0" stroke-width="1.5"/>
+<rect x="467" y="439" width="10" height="15" rx="5" fill="none" stroke="#6B665C" stroke-width="2"/><path d="M463 449 a9 9 0 0 0 18 0 M472 458 v4" fill="none" stroke="#6B665C" stroke-width="2" stroke-linecap="round"/>
+<g><rect x="504" y="432" width="52" height="36" rx="10" fill="#1B1A17"><animate attributeName="fill" values="#1B1A17;#1B1A17;#E8590C;#1B1A17;#1B1A17" keyTimes="0;0.300;0.320;0.360;1" dur="12.0s" repeatCount="indefinite"/></rect><path d="M522 450 h16 m-6 -6 l6 6 l-6 6" fill="none" stroke="#FFFDF8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<path d="M600 340 H660" stroke="#6B665C" stroke-width="2" stroke-dasharray="4 6" fill="none"/><path d="M654 334 l8 6 l-8 6" stroke="#6B665C" stroke-width="2" fill="none"/>
+<path d="M720 196 V508" stroke="#E8590C" stroke-width="7" stroke-linecap="round" fill="none" stroke-dasharray="312" stroke-dashoffset="312"><animate attributeName="stroke-dashoffset" values="312;312;0;0;312" keyTimes="0;0.317;0.517;0.95;1" dur="12.0s" repeatCount="indefinite"/></path>
+<g opacity="0"><animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.317;0.347;0.95;1" dur="12.0s" repeatCount="indefinite"/>
+<circle cx="720" cy="196" r="13" fill="#E8590C"/>
+<text x="754" y="194" class="big">SMS contains “debited”</text>
+<text x="754" y="213" class="mono">ios.message_received</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.383;0.413;0.95;1" dur="12.0s" repeatCount="indefinite"/>
+<circle cx="720" cy="300" r="10" fill="#FFFDF8" stroke="#E8590C" stroke-width="4"/>
+<text x="754" y="298" class="big">Read amount, merchant, category</text>
+<text x="754" y="317" class="mono">ai.extract</text>
+<rect x="754" y="326" width="99" height="20" rx="4" fill="#FFFDF8" stroke="#E3DDD0"/><text x="760" y="340" class="tag" fill="#E8590C">{{s1.amount}}</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.450;0.480;0.95;1" dur="12.0s" repeatCount="indefinite"/>
+<circle cx="720" cy="404" r="11" fill="#E8590C"/>
+<text x="754" y="402" class="big">Add a row to “Expenses”</text>
+<text x="754" y="421" class="mono">sheets.append_row</text>
+<rect x="754" y="430" width="146" height="20" rx="4" fill="#FFFDF8" stroke="#E3DDD0"/><text x="760" y="444" class="tag" fill="#E8590C">₹349 · Swiggy · Food</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.517;0.547;0.95;1" dur="12.0s" repeatCount="indefinite"/>
+<circle cx="720" cy="508" r="13" fill="#E8590C"/>
+<text x="754" y="506" class="big">Notify my iPhone</text>
+<text x="754" y="525" class="mono">push.notify</text>
+<rect x="754" y="534" width="106" height="20" rx="4" fill="#FFFDF8" stroke="#E3DDD0"/><text x="760" y="548" class="tag" fill="#E8590C">Expense logged</text>
+</g>
+<text x="56" y="670" class="mono">Suggest mode first: it logs what it would do. Switch to Auto when you trust it.</text>
+</svg>

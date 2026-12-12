@@ -1,0 +1,9 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>README image preview</title>
+<style>body{margin:0;background:#d9d6cf;font:14px -apple-system,sans-serif;color:#555}main{padding:24px;display:grid;gap:28px;justify-items:center}figure{margin:0}figcaption{margin:6px 0 0 4px}#stage>svg{display:block;box-shadow:0 2px 14px rgba(0,0,0,.15)}</style>
+</head><body><main><figure><div id="stage"></div><figcaption id="cap"></figcaption></figure></main>
+<script>
+  const file = new URLSearchParams(location.search).get("f") || "automations-map.svg";
+  document.getElementById("cap").textContent = file;
+  fetch(file).then(r => r.text()).then(t => { document.getElementById("stage").innerHTML = t; window.svgReady = true; });
+</script></body></html>
