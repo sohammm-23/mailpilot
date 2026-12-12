@@ -6,6 +6,10 @@ import {
   appClosedTrigger,
   appOpenedTrigger,
   arrivedTrigger,
+  batteryLevelConfigSchema,
+  batteryLevelTrigger,
+  chargerConfigSchema,
+  chargerTrigger,
   focusChangedTrigger,
   leftTrigger,
   manualConfigSchema,
@@ -116,6 +120,94 @@ describe("ios app / place / nfc / focus / manual matches", () => {
 
     const other = manualConfigSchema.parse({ name: "Log water" });
     expect(manualTrigger.matches!(other, tapped)).toBe(false);
+  });
+});
+
+describe("ios.battery_level and ios.charger", () => {
+  it("matches below/above thresholds", () => {
+    const low = event("ios.battery_level", { level: 15, charging: false });
+    const high = event("ios.battery_level", { level: 95, charging: true });
+
+    const below = batteryLevelConfigSchema.parse({ below: 20 });
+    expect(batteryLevelTrigger.matches!(below, low)).toBe(true);
+    expect(batteryLevelTrigger.matches!(below, high)).toBe(false);
+
+    const above = batteryLevelConfigSchema.parse({ above: 80 });
+    expect(batteryLevelTrigger.matches!(above, high)).toBe(true);
+    expect(batteryLevelTrigger.matches!(above, low)).toBe(false);
+  });
+
+  it("treats below+above as an out-of-band alert", () => {
+    const config = batteryLevelConfigSchema.parse({ below: 20, above: 80 });
+    expect(
+      batteryLevelTrigger.matches!(
+        config,
+        event("ios.battery_level", { level: 10 }),
+      ),
+    ).toBe(true);
+    expect(
+      batteryLevelTrigger.matches!(
+        config,
+        event("ios.battery_level", { level: 90 }),
+      ),
+    ).toBe(true);
+    expect(
+      batteryLevelTrigger.matches!(
+        config,
+        event("ios.battery_level", { level: 50 }),
+      ),
+    ).toBe(false);
+  });
+
+  it("requires at least one threshold", () => {
+    expect(batteryLevelConfigSchema.safeParse({}).success).toBe(false);
+    expect(batteryLevelConfigSchema.safeParse({ below: 0 }).success).toBe(false);
+    expect(batteryLevelConfigSchema.safeParse({ above: 101 }).success).toBe(false);
+  });
+
+  it("hydrates level, charging and at", async () => {
+    await expect(
+      batteryLevelTrigger.hydrate(
+        event("ios.battery_level", { level: 18, charging: true }),
+        {} as never,
+      ),
+    ).resolves.toEqual({
+      level: 18,
+      charging: true,
+      at: "2026-06-01T10:15:00.000Z",
+    });
+
+    await expect(
+      batteryLevelTrigger.hydrate(event("ios.battery_level", { level: 18 }), {} as never),
+    ).resolves.toEqual({
+      level: 18,
+      charging: false,
+      at: "2026-06-01T10:15:00.000Z",
+    });
+  });
+
+  it("filters charger events by connected", () => {
+    const connected = event("ios.charger", { connected: true });
+    const unplugged = event("ios.charger", { connected: false });
+
+    expect(
+      chargerTrigger.matches!(chargerConfigSchema.parse({ connected: true }), connected),
+    ).toBe(true);
+    expect(
+      chargerTrigger.matches!(chargerConfigSchema.parse({ connected: true }), unplugged),
+    ).toBe(false);
+    expect(
+      chargerTrigger.matches!(chargerConfigSchema.parse({ connected: false }), unplugged),
+    ).toBe(true);
+  });
+
+  it("hydrates charger connected and at", async () => {
+    await expect(
+      chargerTrigger.hydrate(event("ios.charger", { connected: false }), {} as never),
+    ).resolves.toEqual({
+      connected: false,
+      at: "2026-06-01T10:15:00.000Z",
+    });
   });
 });
 

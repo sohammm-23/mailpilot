@@ -31,6 +31,11 @@ function refBoolean(event: TriggerEvent, key: string): boolean {
   return event.ref[key] === true;
 }
 
+function refNumber(event: TriggerEvent, key: string): number {
+  const value = event.ref[key];
+  return typeof value === "number" && Number.isFinite(value) ? value : 0;
+}
+
 function includesCI(haystack: string, needle: string): boolean {
   return haystack.toLowerCase().includes(needle.trim().toLowerCase());
 }
@@ -463,6 +468,154 @@ export const focusChangedTrigger: TriggerDef<
 };
 
 // ---------------------------------------------------------------------------
+// ios.battery_level
+// ---------------------------------------------------------------------------
+
+export const batteryLevelConfigSchema = z
+  .object({
+    below: z
+      .number()
+      .int()
+      .min(1)
+      .max(100)
+      .optional()
+      .describe("Match when the battery level falls below this percentage"),
+    above: z
+      .number()
+      .int()
+      .min(1)
+      .max(100)
+      .optional()
+      .describe("Match when the battery level rises above this percentage"),
+  })
+  .refine((config) => config.below !== undefined || config.above !== undefined, {
+    message: "Set `below` and/or `above` for the battery level",
+  });
+
+export type BatteryLevelConfig = z.infer<typeof batteryLevelConfigSchema>;
+
+const batteryLevelConfigFields: FieldSpec[] = [
+  {
+    name: "below",
+    type: "number",
+    description: "Match when the battery level falls below this percentage (1–100)",
+  },
+  {
+    name: "above",
+    type: "number",
+    description: "Match when the battery level rises above this percentage (1–100)",
+  },
+];
+
+export const batteryLevelTrigger: TriggerDef<
+  BatteryLevelConfig,
+  { level: number; charging: boolean; at: string }
+> = {
+  type: "ios.battery_level",
+  title: "iPhone battery level",
+  description:
+    "Starts when a Battery Level automation in Shortcuts reports that the battery fell below or rose above a percentage. Useful for low-battery warnings.",
+  configSchema: batteryLevelConfigSchema,
+  configFields: batteryLevelConfigFields,
+  outputFields: [
+    {
+      name: "level",
+      type: "number",
+      description: "Battery percentage reported by the automation (0–100)",
+      required: true,
+    },
+    {
+      name: "charging",
+      type: "boolean",
+      description: "True when the phone was charging at that moment",
+    },
+    {
+      name: "at",
+      type: "datetime",
+      description: "When the event arrived (ISO 8601)",
+      required: true,
+    },
+  ],
+  examples: [
+    "when my iPhone battery drops below 20%, notify me",
+    "when the battery rises above 80%, stop charging reminders",
+  ],
+  matches(config, event) {
+    const level = refNumber(event, "level");
+    if (typeof config.below === "number" && level < config.below) return true;
+    if (typeof config.above === "number" && level > config.above) return true;
+    return false;
+  },
+  async hydrate(event) {
+    return {
+      level: refNumber(event, "level"),
+      charging: refBoolean(event, "charging"),
+      at: event.occurredAt,
+    };
+  },
+};
+
+// ---------------------------------------------------------------------------
+// ios.charger
+// ---------------------------------------------------------------------------
+
+export const chargerConfigSchema = z.object({
+  connected: z
+    .boolean()
+    .describe("True = charger connected, false = charger disconnected"),
+});
+
+export type ChargerConfig = z.infer<typeof chargerConfigSchema>;
+
+const chargerConfigFields: FieldSpec[] = [
+  {
+    name: "connected",
+    type: "boolean",
+    description: "True = charger connected, false = charger disconnected",
+    required: true,
+  },
+];
+
+export const chargerTrigger: TriggerDef<
+  ChargerConfig,
+  { connected: boolean; at: string }
+> = {
+  type: "ios.charger",
+  title: "iPhone charger connected or disconnected",
+  description:
+    "Starts when a Charger automation in Shortcuts reports the charger being connected or disconnected.",
+  configSchema: chargerConfigSchema,
+  configFields: chargerConfigFields,
+  outputFields: [
+    {
+      name: "connected",
+      type: "boolean",
+      description: "True when the charger is connected, false when it is disconnected",
+      required: true,
+    },
+    {
+      name: "at",
+      type: "datetime",
+      description: "When the event arrived (ISO 8601)",
+      required: true,
+    },
+  ],
+  examples: [
+    "when I plug in my charger at night, turn on the Sleep focus",
+    "when I unplug the charger in the morning, show my briefing",
+  ],
+  matches(config, event) {
+    return refBoolean(event, "connected") === config.connected;
+  },
+  async hydrate(event) {
+    return {
+      connected: refBoolean(event, "connected"),
+      at: event.occurredAt,
+    };
+  },
+};
+
+// ---------------------------------------------------------------------------
 // ios.manual
 // ---------------------------------------------------------------------------
 
@@ -537,5 +690,7 @@ export const iosTriggers: TriggerDef[] = [
   sharedTrigger,
   nfcTrigger,
   focusChangedTrigger,
+  batteryLevelTrigger,
+  chargerTrigger,
   manualTrigger,
 ];

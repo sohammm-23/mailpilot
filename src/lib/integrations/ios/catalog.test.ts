@@ -37,7 +37,7 @@ describe("ios integration catalog", () => {
   it("declares every trigger FieldSpec in sync with its zod config schema", () => {
     expect(iosIntegration.id).toBe("ios");
     expect(iosIntegration.connection).toBe("ios");
-    expect(iosIntegration.triggers).toHaveLength(9);
+    expect(iosIntegration.triggers).toHaveLength(11);
 
     for (const trigger of iosIntegration.triggers) {
       expectFieldsInSync(trigger.configSchema, trigger.configFields, trigger.type);
@@ -45,7 +45,7 @@ describe("ios integration catalog", () => {
   });
 
   it("declares every action FieldSpec in sync with its zod input schema", () => {
-    expect(iosIntegration.actions).toHaveLength(6);
+    expect(iosIntegration.actions).toHaveLength(8);
 
     for (const action of iosIntegration.actions) {
       expectFieldsInSync(action.inputSchema, action.inputFields, action.type);

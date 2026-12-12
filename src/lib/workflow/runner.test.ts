@@ -105,7 +105,9 @@ function makeHarness(): Harness {
     title: "Send",
     description: "send it",
     inputSchema: asJsonSchema(z.object({ to: z.string() })),
-    inputFields: [],
+    inputFields: [
+      { name: "to", type: "string", description: "recipient", literalOnly: true },
+    ],
     outputFields: [],
     sideEffect: true,
     undoable: true,
@@ -234,6 +236,27 @@ describe("dry runs", () => {
 });
 
 describe("suggest mode", () => {
+  it("refuses a stored workflow whose literal-only field was templated (tampering)", async () => {
+    const harness = makeHarness();
+    const store = createFakeWorkflowStore();
+    const deps = makeDeps(harness.registry, store);
+
+    const result = await runWorkflow(
+      {
+        workflow: workflow([
+          { id: "s1", type: "test.send", input: { to: "{{trigger.from}}" } },
+        ]),
+        event: EVENT,
+        automation: automation("auto"),
+      },
+      deps,
+    );
+
+    expect(result.status).toBe("failed");
+    expect(result.steps[0]?.error ?? "").toContain("literal");
+    expect(harness.sendExecute).not.toHaveBeenCalled();
+  });
+
   it("logs side effects as suggested without executing them", async () => {
     const harness = makeHarness();
     const store = createFakeWorkflowStore();
@@ -429,7 +452,7 @@ describe("auto mode", () => {
     const result = await runWorkflow(
       {
         workflow: workflow([
-          { id: "s1", type: "test.send", input: { to: "{{trigger.from}}" } },
+          { id: "s1", type: "test.send", input: { to: "alerts@hdfc.com" } },
         ]),
         event: EVENT,
         automation: automation("auto"),

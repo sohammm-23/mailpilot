@@ -23,6 +23,8 @@ export const IOS_EVENT_TYPES = [
   "shared",
   "nfc",
   "focus_changed",
+  "battery_level",
+  "charger",
   "manual",
 ] as const;
 
@@ -93,6 +95,17 @@ const focusChangedSchema = z.object({
   on: z.boolean(),
 });
 
+const batteryLevelSchema = z.object({
+  type: z.literal("battery_level"),
+  level: z.number().int().min(0).max(100),
+  charging: z.boolean().optional(),
+});
+
+const chargerSchema = z.object({
+  type: z.literal("charger"),
+  connected: z.boolean(),
+});
+
 const manualSchema = z.object({
   type: z.literal("manual"),
   name: clipped(SHORT_MAX, 1),
@@ -108,6 +121,8 @@ export const iosWebhookBodySchema = z.discriminatedUnion("type", [
   sharedSchema,
   nfcSchema,
   focusChangedSchema,
+  batteryLevelSchema,
+  chargerSchema,
   manualSchema,
 ]);
 
@@ -192,6 +207,13 @@ export function buildIosTriggerEvent(
     case "focus_changed":
       ref.focus = payload.focus;
       ref.on = payload.on;
+      break;
+    case "battery_level":
+      ref.level = payload.level;
+      if (payload.charging !== undefined) ref.charging = payload.charging;
+      break;
+    case "charger":
+      ref.connected = payload.connected;
       break;
     case "manual":
       ref.name = payload.name;

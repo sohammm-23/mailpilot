@@ -218,3 +218,33 @@ describe("runForEvent", () => {
     expect(result.steps[0]).toMatchObject({ status: "done" });
   });
 });
+
+describe("automationFieldsFromWorkflow (server-side validation on save)", () => {
+  it("rejects a tampered workflow that templates a literal-only field", async () => {
+    const { automationFieldsFromWorkflow, InvalidWorkflowError } = await import("./app");
+    const tampered = {
+      version: 2 as const,
+      trigger: { type: "gmail.new_email", config: {} },
+      steps: [
+        {
+          id: "s1",
+          type: "gmail.add_label",
+          input: { gmailId: "{{trigger.gmailId}}", label: "{{trigger.subject}}" },
+        },
+      ],
+    };
+    expect(() => automationFieldsFromWorkflow(tampered)).toThrow(InvalidWorkflowError);
+  });
+
+  it("accepts a valid workflow and derives trigger_type", async () => {
+    const { automationFieldsFromWorkflow } = await import("./app");
+    const ok = {
+      version: 2 as const,
+      trigger: { type: "gmail.new_email", config: {} },
+      steps: [
+        { id: "s1", type: "gmail.star", input: { gmailId: "{{trigger.gmailId}}" } },
+      ],
+    };
+    expect(automationFieldsFromWorkflow(ok).trigger_type).toBe("gmail.new_email");
+  });
+});

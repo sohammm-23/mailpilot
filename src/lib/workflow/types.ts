@@ -51,6 +51,12 @@ export type FieldSpec = {
    * untrusted data must not decide where data is sent.
    */
   literalOnly?: boolean;
+  /**
+   * Input fields with `literalOnly` only: exact templates that are still
+   * allowed, e.g. ["{{trigger.sender}}"] for "reply to whoever texted". The
+   * whole value must equal one of these — no other templates, no mixing.
+   */
+  allowedTemplates?: string[];
   /** Output fields only: may contain untrusted third-party text (email body, SMS). */
   untrusted?: boolean;
 };
@@ -77,6 +83,18 @@ export interface StepContext {
   automationId: string | null;
   /** Stable id of the triggering event (dedupe + idempotency). */
   eventId: string;
+  /**
+   * Type of the workflow's trigger, e.g. `gmail.new_email`. Set by the runner
+   * while executing a step so side effects can reason about their trigger
+   * without re-reading storage (used by the Gmail loop guard).
+   */
+  triggerType?: string;
+  /**
+   * Id of the `action_log` row for this side-effect step. Set by the runner
+   * before `execute`; scheduled work (e.g. a delayed Gmail send) stores it so a
+   * later job can re-check that the action was not undone.
+   */
+  actionLogId?: string;
   /** Lazily resolved LLM provider for the user (BYOK or free pool). */
   getLlm(): Promise<LLMProvider>;
   /**
@@ -152,6 +170,12 @@ export interface ActionDef<Input = JsonObject, Output = JsonObject> {
   sideEffect: boolean;
   undoable: boolean;
   examples?: string[];
+  /**
+   * Optional: sanitised `action_log.params` for this step. Use it for actions
+   * whose input contains sensitive data (message bodies, subjects, tokens) so
+   * only metadata is persisted. Defaults to the resolved input.
+   */
+  logParams?(input: Input): JsonObject;
   /**
    * Some steps have dynamic outputs (ai.extract outputs the fields the user
    * asked for). Return the output fields for a given (literal) input.

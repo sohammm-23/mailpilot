@@ -11,6 +11,7 @@ import { driveIntegration } from "./drive";
 import { feedsIntegration } from "./feeds";
 import { gmailIntegration } from "./gmail";
 import { iosIntegration } from "./ios";
+import { marketsIntegration } from "./markets";
 import { pushIntegration } from "./push";
 import { scheduleIntegration } from "./schedule";
 import { sheetsIntegration } from "./sheets";
@@ -28,4 +29,5 @@ export const integrations: Integration[] = [
   feedsIntegration,
   sheetsIntegration,
   driveIntegration,
+  marketsIntegration,
 ];

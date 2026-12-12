@@ -12,6 +12,7 @@
  *   - each step input matches the action's inputSchema, with templates replaced
  *     by placeholders so non-string schemas still validate
  */
+import { literalValueAllowed } from "@/lib/workflow/literal-guard";
 import type { ZodError } from "zod";
 
 import type {
@@ -300,14 +301,6 @@ function outputFieldsFor(step: WorkflowStep, action: ActionDef): FieldSpec[] {
   return fields;
 }
 
-function containsTemplate(value: Json): boolean {
-  if (typeof value === "string") return value.includes("{{");
-  if (Array.isArray(value)) return value.some(containsTemplate);
-  if (value !== null && typeof value === "object") {
-    return Object.values(value).some(containsTemplate);
-  }
-  return false;
-}
 
 function checkInputValue(
   value: Json,
@@ -316,9 +309,12 @@ function checkInputValue(
   errors: string[],
 ): void {
   const path = `${stepId}.input.${spec.name}`;
-  if (spec.literalOnly && containsTemplate(value)) {
+  if (!literalValueAllowed(value, spec)) {
+    const allowed = spec.allowedTemplates?.length
+      ? ` (only ${spec.allowedTemplates.join(", ")} is allowed)`
+      : "";
     errors.push(
-      `${path}: must be a literal value — {{templates}} are not allowed here.`,
+      `${path}: must be a literal value — {{templates}} are not allowed here${allowed}.`,
     );
   }
 }

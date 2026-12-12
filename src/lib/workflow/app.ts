@@ -6,6 +6,7 @@
  * Everything here is dependency-injectable so the worker jobs and the web
  * facade can be tested without Postgres, Gmail or an LLM.
  */
+import { validateWorkflow } from "@/lib/workflow/compiler/validate";
 import { eq } from "drizzle-orm";
 
 import { ActionLogNotFoundError, ActionOwnershipError } from "@/lib/actions/types";
@@ -244,8 +245,22 @@ export function automationFieldsFromWorkflow(workflow: Workflow): {
   compiled_rule: Record<string, unknown>;
   trigger_type: string;
 } {
+  // Never trust a workflow from the client: re-run the full static validation
+  // (types exist, refs valid, literal-only fields untouched) on the server.
+  const validation = validateWorkflow(workflow, getRegistry().listIntegrations());
+  if (!validation.ok) {
+    throw new InvalidWorkflowError(validation.errors);
+  }
   return {
     compiled_rule: workflow as unknown as Record<string, unknown>,
     trigger_type: workflow.trigger.type,
   };
+}
+
+/** Thrown when a workflow fails server-side validation on save. */
+export class InvalidWorkflowError extends Error {
+  constructor(readonly errors: string[]) {
+    super(`This automation is invalid: ${errors.slice(0, 3).join(" ")}`);
+    this.name = "InvalidWorkflowError";
+  }
 }

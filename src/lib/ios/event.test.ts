@@ -24,6 +24,9 @@ describe("iOS webhook body validation", () => {
       { type: "shared", url: "https://example.com", title: "Example" },
       { type: "nfc", tag: "Desk" },
       { type: "focus_changed", focus: "Work", on: true },
+      { type: "battery_level", level: 18, charging: false },
+      { type: "battery_level", level: 88 },
+      { type: "charger", connected: true },
       { type: "manual", name: "Log expense", input: "coffee" },
     ];
 
@@ -45,6 +48,18 @@ describe("iOS webhook body validation", () => {
     expect(
       iosWebhookBodySchema.safeParse({ type: "focus_changed", focus: "Work" })
         .success,
+    ).toBe(false);
+    expect(
+      iosWebhookBodySchema.safeParse({ type: "battery_level", level: 101 }).success,
+    ).toBe(false);
+    expect(
+      iosWebhookBodySchema.safeParse({ type: "battery_level", level: -1 }).success,
+    ).toBe(false);
+    expect(
+      iosWebhookBodySchema.safeParse({ type: "battery_level", level: 18.5 }).success,
+    ).toBe(false);
+    expect(
+      iosWebhookBodySchema.safeParse({ type: "charger", connected: "yes" }).success,
     ).toBe(false);
   });
 
@@ -90,6 +105,35 @@ describe("buildIosTriggerEvent", () => {
       occurredAt: NOW.toISOString(),
     });
     expect(event.eventId).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("builds battery and charger refs", () => {
+    const battery = buildIosTriggerEvent(
+      parse({ type: "battery_level", level: 18, charging: true }),
+      "user-1",
+      NOW,
+    );
+    expect(battery).toMatchObject({
+      triggerType: "ios.battery_level",
+      ref: { type: "battery_level", level: 18, charging: true },
+    });
+
+    const withoutCharging = buildIosTriggerEvent(
+      parse({ type: "battery_level", level: 18 }),
+      "user-1",
+      NOW,
+    );
+    expect(withoutCharging.ref).not.toHaveProperty("charging");
+
+    const charger = buildIosTriggerEvent(
+      parse({ type: "charger", connected: false }),
+      "user-1",
+      NOW,
+    );
+    expect(charger).toMatchObject({
+      triggerType: "ios.charger",
+      ref: { type: "charger", connected: false },
+    });
   });
 
   it("uses a random event id for non-message events", () => {

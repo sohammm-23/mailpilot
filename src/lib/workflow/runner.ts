@@ -13,6 +13,7 @@
  * LLM rate-limit/provider errors are rethrown after persisting `next_step` at
  * the failing step, so pg-boss can retry and continue where the run stopped.
  */
+import { literalOnlyViolations } from "@/lib/workflow/literal-guard";
 import { createHash } from "node:crypto";
 
 import { evaluateFilter, filterInputSchema } from "@/lib/integrations/core";
@@ -28,6 +29,7 @@ import type {
   WorkflowStore,
 } from "@/lib/workflow/store";
 import type {
+  ActionDef,
   JsonObject,
   RunMode,
   StepContext,
@@ -197,6 +199,23 @@ function reasonFor(step: WorkflowStep, title: string): string {
   return `${step.id}: ${title}`;
 }
 
+/**
+ * Params persisted on `action_log`. Actions that handle sensitive input (mail
+ * bodies) can return metadata only via `logParams`.
+ */
+function actionLogParams(action: ActionDef, input: JsonObject): JsonObject {
+  return action.logParams ? action.logParams(input) : input;
+}
+
+/** Context for one side-effect step: its log id + the workflow's trigger type. */
+function sideEffectContext(
+  ctx: StepContext,
+  triggerType: string,
+  actionLogId: string,
+): StepContext {
+  return { ...ctx, triggerType, actionLogId };
+}
+
 function actionLogEntry(
   state: RunState,
   step: WorkflowStep,
@@ -314,6 +333,10 @@ async function executeSteps({
       continue;
     }
 
+    const literalErrors = literalOnlyViolations(step.id, step.input, action);
+    if (literalErrors.length > 0) {
+      return failStep(state, step, index, literalErrors.join(" "), store);
+    }
     const resolved = resolveTemplates(step.input, scope);
     const parsedInput = action.inputSchema.safeParse(resolved);
     if (!parsedInput.success) {
@@ -375,7 +398,7 @@ async function executeSteps({
 
     if (state.mode === "suggest") {
       const { log } = await store.insertActionLogIfNew(
-        actionLogEntry(state, step, action.type, "suggested", input, action.title),
+        actionLogEntry(state, step, action.type, "suggested", actionLogParams(action, input), action.title),
       );
       state.steps.push({
         stepId: step.id,
@@ -393,7 +416,7 @@ async function executeSteps({
 
     if (state.mode === "approve") {
       const { log } = await store.insertActionLogIfNew(
-        actionLogEntry(state, step, action.type, "pending", input, action.title),
+        actionLogEntry(state, step, action.type, "pending", actionLogParams(action, input), action.title),
       );
 
       if (log.status === "done" || log.status === "undone") {
@@ -467,7 +490,7 @@ async function executeSteps({
     // ---- mode === "auto" --------------------------------------------------
 
     const { log, created } = await store.insertActionLogIfNew(
-      actionLogEntry(state, step, action.type, "pending", input, action.title),
+      actionLogEntry(state, step, action.type, "pending", actionLogParams(action, input), action.title),
     );
 
     if (!created) {
@@ -521,7 +544,10 @@ async function executeSteps({
     }
 
     try {
-      const result = await action.execute(input, ctx);
+      const result = await action.execute(
+        input,
+        sideEffectContext(ctx, workflow.trigger.type, log.id),
+      );
       await store.updateActionLog(log.id, {
         status: "done",
         undoPayload: result.undoPayload ?? null,
@@ -795,13 +821,20 @@ export async function resumeAfterApproval(
     await persistState(state, deps.store);
     return { status: "failed", steps: state.steps };
   } else {
+    const literalErrors = literalOnlyViolations(step.id, step.input, action);
     const resolved = resolveTemplates(step.input, {
       trigger: triggerOutput,
       steps: state.stepOutputs,
     });
-    const parsedInput = action.inputSchema.safeParse(resolved);
+    const parsedInput =
+      literalErrors.length > 0
+        ? ({ success: false, error: { message: literalErrors.join(" ") } } as const)
+        : action.inputSchema.safeParse(resolved);
     if (!parsedInput.success) {
-      const message = `invalid input for ${step.type}: ${parsedInput.error.message}`;
+      const message =
+        literalErrors.length > 0
+          ? literalErrors.join(" ")
+          : `invalid input for ${step.type}: ${parsedInput.error.message}`;
       await deps.store.updateActionLog(log.id, {
         status: "failed",
         error: sanitizeError(message),
@@ -810,7 +843,10 @@ export async function resumeAfterApproval(
     }
 
     try {
-      const result = await action.execute(parsedInput.data, ctx);
+      const result = await action.execute(
+        parsedInput.data,
+        sideEffectContext(ctx, workflow.trigger.type, log.id),
+      );
       await deps.store.updateActionLog(log.id, {
         status: "done",
         undoPayload: result.undoPayload ?? null,

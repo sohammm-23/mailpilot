@@ -12,8 +12,13 @@ import {
   createReminderAction,
   openUrlAction,
   openUrlInputSchema,
+  replyToSenderAction,
+  replyToSenderInputSchema,
+  sendMessageAction,
+  sendMessageInputSchema,
   showNotificationAction,
   speakAction,
+  TRIGGER_SENDER_TEMPLATE,
 } from "./actions";
 
 function contextWith(collector: IosCommandCollector): StepContext {
@@ -132,6 +137,74 @@ describe("iPhone actions queue commands", () => {
     expect(collector.list()).toEqual([
       { type: "speak", text: "You spent 349 rupees" },
     ]);
+  });
+
+  it("send_message", async () => {
+    const collector = createIosCommandCollector();
+    const result = await sendMessageAction.execute(
+      { to: "Mom", text: "I'll be late" },
+      contextWith(collector),
+    );
+    expect(collector.list()).toEqual([
+      { type: "send_message", to: "Mom", text: "I'll be late" },
+    ]);
+    expect(result.output).toEqual({ commandType: "send_message" });
+    expect(result.summary).toContain("Mom");
+  });
+
+  it("reply_to_sender sends to the resolved trigger sender", async () => {
+    const collector = createIosCommandCollector();
+    // The runner resolves {{trigger.sender}} before the action sees the input.
+    await replyToSenderAction.execute(
+      { to: "+91 98765 43210", text: "Wrong number" },
+      contextWith(collector),
+    );
+    expect(collector.list()).toEqual([
+      { type: "send_message", to: "+91 98765 43210", text: "Wrong number" },
+    ]);
+  });
+});
+
+describe("send_message validation", () => {
+  it("rejects templates in `to` and over-long text", () => {
+    expect(sendMessageInputSchema.safeParse({ to: "Mom", text: "hi" }).success).toBe(
+      true,
+    );
+    expect(
+      sendMessageInputSchema.safeParse({ to: "{{trigger.sender}}", text: "hi" })
+        .success,
+    ).toBe(false);
+    expect(
+      sendMessageInputSchema.safeParse({ to: "{{s1.text}}", text: "hi" }).success,
+    ).toBe(false);
+    expect(
+      sendMessageInputSchema.safeParse({ to: "Mom", text: "x".repeat(1001) }).success,
+    ).toBe(false);
+    expect(sendMessageInputSchema.safeParse({ to: "", text: "hi" }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe("reply_to_sender validation", () => {
+  it("accepts only the trigger-sender template (or its resolved value)", () => {
+    expect(
+      replyToSenderInputSchema.safeParse({ to: TRIGGER_SENDER_TEMPLATE, text: "hi" })
+        .success,
+    ).toBe(true);
+    // At run time the runner has already resolved the template.
+    expect(
+      replyToSenderInputSchema.safeParse({ to: "+91 98765 43210", text: "hi" })
+        .success,
+    ).toBe(true);
+  });
+
+  it("rejects every other template", () => {
+    for (const to of ["{{s1.text}}", "{{trigger.text}}", "{{trigger.from}}", "{{nope}}"]) {
+      expect(replyToSenderInputSchema.safeParse({ to, text: "hi" }).success).toBe(
+        false,
+      );
+    }
   });
 });
 

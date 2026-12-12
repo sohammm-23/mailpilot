@@ -70,6 +70,8 @@ function summaryFor(commandType: string, title: string): string {
       return "queued text on the clipboard";
     case "speak":
       return "queued spoken text";
+    case "send_message":
+      return `queued a message to ${title}`;
     default:
       return `queued a ${commandType} command`;
   }
@@ -361,6 +363,145 @@ export const speakAction: ActionDef<SpeakInput, { commandType: string }> = {
   },
 };
 
+// ---------------------------------------------------------------------------
+// ios.send_message
+// ---------------------------------------------------------------------------
+
+/** True when the user typed a `{{template}}` where only a literal is allowed. */
+function hasTemplate(value: string): boolean {
+  return value.includes("{{");
+}
+
+export const sendMessageInputSchema = z.object({
+  to: z
+    .string()
+    .min(1)
+    .max(200)
+    .refine((value) => !hasTemplate(value), {
+      message:
+        "to must be a literal phone number or contact name — {{templates}} are not allowed",
+    })
+    .describe("Phone number or contact name you typed (literal, not a template)"),
+  text: z.string().min(1).max(1000).describe("Message text (≤1000 characters)"),
+});
+
+export type SendMessageInput = z.infer<typeof sendMessageInputSchema>;
+
+const sendMessageInputFields: FieldSpec[] = [
+  {
+    name: "to",
+    type: "string",
+    description:
+      "Phone number or contact name the user typed, e.g. `+91 98765 43210` or `Mom` (literal — no templates)",
+    required: true,
+    literalOnly: true,
+  },
+  {
+    name: "text",
+    type: "string",
+    description: "Message body (≤1000 characters)",
+    required: true,
+  },
+];
+
+export const sendMessageAction: ActionDef<
+  SendMessageInput,
+  { commandType: string }
+> = {
+  type: "ios.send_message",
+  title: "Send an iPhone message",
+  description:
+    "Queue a text message for the iPhone's Messages app. The phone runs Shortcuts' \"Send Message\" action with the given text; iOS may still ask the user to confirm before sending. mailpilot never sends the message itself, and `to` must be a phone number or contact name the user typed literally.",
+  inputSchema: sendMessageInputSchema,
+  inputFields: sendMessageInputFields,
+  outputFields: commandOutputFields,
+  sideEffect: true,
+  undoable: false,
+  examples: [
+    "text Mom that I'll be late",
+    "send the tracking number to +91 98765 43210",
+  ],
+  async execute(input, ctx): Promise<StepResult<{ commandType: string }>> {
+    const collector = await collectorFrom(ctx);
+    collector.push({ type: "send_message", to: input.to, text: input.text });
+    return {
+      output: commandOutput("send_message"),
+      summary: summaryFor("send_message", input.to),
+    };
+  },
+};
+
+// ---------------------------------------------------------------------------
+// ios.reply_to_sender
+// ---------------------------------------------------------------------------
+
+/**
+ * The one template `ios.reply_to_sender` accepts. The runner resolves it to the
+ * sender of the SMS that triggered the run, so the action never needs to parse
+ * a phone number out of the message body.
+ */
+export const TRIGGER_SENDER_TEMPLATE = "{{trigger.sender}}";
+
+export const replyToSenderInputSchema = z.object({
+  to: z
+    .string()
+    .min(1)
+    .max(200)
+    .refine(
+      (value) => value === TRIGGER_SENDER_TEMPLATE || !hasTemplate(value),
+      {
+        message: `to must be exactly "${TRIGGER_SENDER_TEMPLATE}" (the sender of the SMS that triggered the run) — no other template is allowed`,
+      },
+    )
+    .describe(
+      `Always exactly ${TRIGGER_SENDER_TEMPLATE} — the sender of the SMS that triggered the run`,
+    ),
+  text: z.string().min(1).max(1000).describe("Reply text (≤1000 characters)"),
+});
+
+export type ReplyToSenderInput = z.infer<typeof replyToSenderInputSchema>;
+
+const replyToSenderInputFields: FieldSpec[] = [
+  {
+    name: "to",
+    type: "string",
+    description: `Must be exactly ${TRIGGER_SENDER_TEMPLATE}: the sender of the SMS that triggered this run. The compiler fills this in; it is never parsed from the message text. Only works with the "iPhone message received" trigger.`,
+    required: true,
+    literalOnly: true,
+    allowedTemplates: [TRIGGER_SENDER_TEMPLATE],
+  },
+  {
+    name: "text",
+    type: "string",
+    description: "Reply body (≤1000 characters)",
+    required: true,
+  },
+];
+
+export const replyToSenderAction: ActionDef<
+  ReplyToSenderInput,
+  { commandType: string }
+> = {
+  type: "ios.reply_to_sender",
+  title: "Reply to the iPhone sender",
+  description:
+    `Queue a text message back to the same sender that triggered the run. Only usable with the "iPhone message received" trigger: \`to\` must be exactly ${TRIGGER_SENDER_TEMPLATE}, which the runner resolves to the sender reported by the Messages automation (never parsed from the SMS text). The phone runs Shortcuts' "Send Message" action and iOS may ask the user to confirm.`,
+  inputSchema: replyToSenderInputSchema,
+  inputFields: replyToSenderInputFields,
+  outputFields: commandOutputFields,
+  sideEffect: true,
+  undoable: false,
+  examples: ["reply to the sender that they got the wrong number"],
+  async execute(input, ctx): Promise<StepResult<{ commandType: string }>> {
+    const collector = await collectorFrom(ctx);
+    collector.push({ type: "send_message", to: input.to, text: input.text });
+    return {
+      output: commandOutput("send_message"),
+      summary: "queued a reply to the sender",
+    };
+  },
+};
+
 export const iosActions: ActionDef[] = [
   createReminderAction,
   addCalendarEventAction,
@@ -368,4 +509,6 @@ export const iosActions: ActionDef[] = [
   openUrlAction,
   copyToClipboardAction,
   speakAction,
+  sendMessageAction,
+  replyToSenderAction,
 ];

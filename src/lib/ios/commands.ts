@@ -16,9 +16,14 @@
  *   { "type": "open_url",      "url" }
  *   { "type": "clipboard",     "text" }
  *   { "type": "speak",         "text" }
+ *   { "type": "send_message",  "to", "text" }
  *
  * Optional keys are omitted (never sent as `null`) so a Shortcut can always
  * use "Get Dictionary Value" for a key it knows about on that command type.
+ *
+ * `send_message` is the only outbound-message command. mailpilot never sends
+ * the message itself: the phone runs Shortcuts' "Send Message" action, and iOS
+ * may still ask the user to confirm before it is delivered.
  */
 
 export type IosReminderCommand = {
@@ -63,13 +68,22 @@ export type IosSpeakCommand = {
   text: string;
 };
 
+export type IosSendMessageCommand = {
+  type: "send_message";
+  /** A phone number or contact name the user typed (never parsed from SMS text). */
+  to: string;
+  /** Message body. */
+  text: string;
+};
+
 export type IosCommand =
   | IosReminderCommand
   | IosCalendarEventCommand
   | IosNotificationCommand
   | IosOpenUrlCommand
   | IosClipboardCommand
-  | IosSpeakCommand;
+  | IosSpeakCommand
+  | IosSendMessageCommand;
 
 /**
  * Per-run command sink. One collector is created for each workflow run so
