@@ -17,18 +17,20 @@ automatically. Every side-effect is logged with a reason and can be **undone**.
 
 | App | Triggers | Actions |
 |---|---|---|
-| **Gmail** | new email, search match, attachment, no reply after N days | star, label, archive, read/unread, draft reply (never sends), search |
+| **Gmail** | new email, search match, attachment, no reply after N days | star, label, archive, read/unread, send/reply/forward (typed recipients, 20/day, 60 s undo), trash, spam, unsubscribe, draft reply, search |
 | **Google Calendar** | event starting soon, created, changed | create (incl. recurring/all-day), update, move, delete, find conflicts, list |
 | **Google Sheets / Drive** | new row | append/find/update rows, summaries, save files & attachments (`drive.file` scope only) |
-| **iPhone (Shortcuts)** | SMS/message, app opened/closed, arrive/leave, share sheet, NFC, Focus, home-screen button | reminder, on-device calendar event, notification, open URL, clipboard, speak |
+| **iPhone (Shortcuts)** | SMS/message, app opened/closed, arrive/leave, share sheet, NFC, Focus, battery, charger, home-screen button | reminder, on-device calendar event, notification, open URL, clipboard, speak, send SMS/iMessage |
+| **Markets** | price alert (above/below/% move) | quote (stocks, indices, crypto) |
 | **Push** (installable PWA) | — | notify your phone |
 | **Schedule** | cron, daily, weekly | — |
 | **YouTube / RSS / Reddit** | new video, new feed item | latest items for digests |
 | **AI steps** | — | extract fields, classify, summarize |
 
-Things that can't be done safely (sending email on its own, posting to Instagram/WhatsApp/X, reading other
-apps' notifications) are refused with a clear reason; multi-part requests build the possible part and say
-what was skipped.
+Impossible requests (posting to Instagram/WhatsApp/X, reading other apps' notifications) are refused with a
+clear reason; multi-part requests build the possible part and say what was skipped. Sending is guarded:
+recipients must be typed by you, never taken from a message, and a workflow that replies to a sender can't
+also read your other private data.
 
 ## How it works
 
